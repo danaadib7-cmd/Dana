@@ -1401,6 +1401,14 @@
             if (!consumeQuota()) return;
             const prompt = document.getElementById('image-prompt').value.trim() || 'Dana AI Artwork';
             const dims = { '16:9': [800, 450], '1:1': [600, 600], '9:16': [450, 800] }[selectedImgRatio] || [800, 450];
+            const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt + ', ' + selectedImgStyle + ' style, highly detailed')}?model=flux&enhance=true&width=${dims[0]}&height=${dims[1]}&nologo=true&seed=${Date.now()}`;
+const gallery = document.getElementById('image-gallery');
+const card = document.createElement('div');
+card.className = 'glass rounded-2xl overflow-hidden border border-white/10';
+card.innerHTML = `<img src="${aiUrl}" class="w-full h-56 object-cover bg-slate-900" loading="lazy"><div class="p-3 flex justify-between items-center"><span class="text-xs truncate">${escapeHtml(prompt)}</span><a href="${aiUrl}" target="_blank" download="dana-ai.jpg" class="px-3 py-1 rounded-lg bg-sky-600 text-white text-[11px]">دانلود AI</a></div>`;
+gallery.prepend(card);
+showToast('تصویر باکیفیت AI ساخته شد ✓', 'success');
+return;
             const canvas = document.createElement('canvas');
             canvas.width = dims[0]; canvas.height = dims[1];
             const ctx = canvas.getContext('2d');
