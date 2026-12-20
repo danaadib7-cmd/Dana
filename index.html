@@ -1201,7 +1201,7 @@
                     const res = await fetch(proxyUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ prompt: lastUserMsg, persona: currentPersona.system, lang: currentLang }),
+                        body: JSON.stringify({ prompt: lastUserMsg, history: chat.messages.slice(-40).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text || '' }] })), persona: currentPersona.system, lang: currentLang }),
                         signal: abortController.signal
                     });
                     if (!res.ok) throw new Error('Proxy unavailable');
@@ -1209,7 +1209,7 @@
                     replyText = data.text || data.reply || '';
                     sourceMode = 'cloud';
                 } else if (connectionMode === 'direct' && userApiKey) {
-                    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(userApiKey)}`;
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${encodeURIComponent(userApiKey)}`;
                     const contents = chat.messages.slice(-40).map((m, idx, arr) => {
                         const parts = [];
                         let txt = m.text || '';
