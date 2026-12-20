@@ -1210,7 +1210,7 @@
                     sourceMode = 'cloud';
                 } else if (connectionMode === 'direct' && userApiKey) {
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(userApiKey)}`;
-                    const contents = chat.messages.slice(-8).map((m, idx, arr) => {
+                    const contents = chat.messages.slice(-40).map((m, idx, arr) => {
                         const parts = [];
                         let txt = m.text || '';
                         if (idx === arr.length - 1 && attachment?.type === 'image') {
