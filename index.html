@@ -741,7 +741,7 @@
             { id: 'analyst', label: { fa: 'تحلیلگر', en: 'Analyst' }, icon: 'bar-chart-3', system: 'You are Dana AI, a strategic data analyst.' }
         ];
 
-        const DAILY_LIMIT = 50;
+                const DAILY_LIMIT = localStorage.getItem('dana_owner') === '1' ? Infinity : 50;
 
         let currentLang = localStorage.getItem('dana_lang') || 'fa';
         let connectionMode = localStorage.getItem('dana_conn_mode') || 'local';
