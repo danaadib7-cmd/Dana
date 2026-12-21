@@ -131,24 +131,7 @@
       state.model = (qs("#cfg-model", panel).value || "gemini-3.8-flash").trim();
 
       localStorage.setItem(STORAGE_KEYS.workerUrl, state.workerUrl);
-      localStorage.setItem(STORAGE_KEYS.adminToken, state.adminToken);
-      localStorage.setItem(STORAGE_KEYS.provider, state.provider);
-      localStorage.setItem(STORAGE_KEYS.model, state.model);
-
-      qs("#cfg-feedback", panel).textContent = "تنظیمات ذخیره شد.";
-      updateQuotaBadge(state.adminToken ? "∞ (ادمین)" : "--", state.adminToken ? "1" : "0");
-    });
-
-    qs("#cfg-clear-chat-btn", panel).addEventListener("click", () => {
-      state.history = [];
-      saveHistory();
-      const box = getMessagesContainer();
-      if (box) box.innerHTML = "";
-      qs("#cfg-feedback", panel).textContent = "تاریخچه چت پاک شد.";
-    });
-
-    return panel;
-  }
+      localStora
 
   function getMessagesContainer() {
     return (
