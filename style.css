@@ -1,0 +1,24 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #14181f;
+  --border: rgba(255, 255, 255, 0.08);
+}
+body {
+  background: var(--bg);
+  color: #f3f4f6;
+  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+}
+.owner-only { display: none !important; }
+.owner-only-block { display: none !important; }
+body.is-owner .owner-only { display: flex !important; }
+body.is-owner .owner-only-block { display: block !important; }
+.glass {
+  background: rgba(20, 24, 31, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+}
+.msg-actions { opacity: 0.78; transition: opacity 0.15s; }
+.msg-wrap:hover .msg-actions { opacity: 1; }
+pre { direction: ltr; text-align: left; }
+.hero-wm { opacity: 0.08; }

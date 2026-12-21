@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <title>Dana ai</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="min-h-screen flex flex-col select-none">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[#0b0d10]/90 backdrop-blur border-b border-white/5">
+    <div class="flex items-center gap-2">
+      <button onclick="togglePrivateMode()" title="حالت خصوصی" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/80">
+        <i data-lucide="shield-off" class="w-3.5 h-3.5"></i>
+        <span id="private-label">خصوصی</span>
+      </button>
+      <button id="brand-tap" onclick="handleBrandTap()" class="text-sm font-semibold tracking-wide text-white/90">Dana ai</button>
+      <span id="owner-badge" class="owner-only text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">Admin ∞</span>
+      <span id="quota-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/60 border border-white/10">--</span>
+    </div>
+    <div class="flex items-center gap-1">
+      <button onclick="openHistoryDrawer()" title="تاریخچه" class="p-2 rounded-full hover:bg-white/10 text-white/75"><i data-lucide="history" class="w-4 h-4"></i></button>
+      <button onclick="startNewChat()" title="چت جدید" class="p-2 rounded-full hover:bg-white/10 text-white/75"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
+      <button onclick="openModeSheet()" title="منو" class="p-2 rounded-full hover:bg-white/10 text-white/75"><i data-lucide="menu" class="w-4 h-4"></i></button>
+    </div>
+  </header>
+
+  <!-- SW Update Banner -->
+  <div id="update-banner" class="hidden bg-teal-900/90 border-b border-teal-500/30 px-4 py-2 text-xs flex items-center justify-between">
+    <span>نسخه جدید Dana ai آماده است.</span>
+    <button onclick="applySwUpdate()" class="px-3 py-1 rounded-lg bg-teal-500 text-black font-semibold">به‌روزرسانی</button>
+  </div>
+
+  <!-- Owner-only Nav -->
+  <nav id="owner-nav" class="owner-only gap-1 px-3 py-2 bg-[#10141b] border-b border-white/10 overflow-x-auto text-xs">
+    <button onclick="switchTab('chat')" class="px-3 py-1.5 rounded-lg bg-white/10">چت</button>
+    <button onclick="switchTab('terminal')" class="px-3 py-1.5 rounded-lg hover:bg-white/10">محاسب / ترمینال</button>
+    <button onclick="switchTab('image')" class="px-3 py-1.5 rounded-lg hover:bg-white/10">تصویر</button>
+    <button onclick="switchTab('music')" class="px-3 py-1.5 rounded-lg hover:bg-white/10">موزیک</button>
+    <button onclick="switchTab('settings')" class="px-3 py-1.5 rounded-lg hover:bg-white/10">تنظیمات و سرور</button>
+  </nav>
+
+  <main class="flex-1 flex flex-col max-w-3xl w-full mx-auto px-3 pb-36">
+    <!-- CHAT TAB -->
+    <section id="tab-chat" class="flex-1 flex flex-col">
+      <div id="empty-hero" class="flex-1 flex flex-col items-center justify-center py-20 text-center">
+        <img src="./icon.png" alt="Dana ai" class="hero-wm w-24 h-24 rounded-3xl object-cover mb-5" onerror="this.style.display='none'" />
+        <p class="text-xl sm:text-2xl font-medium text-white/85">امروز چه برنامه‌ای در دستور کار است؟</p>
+      </div>
+      <div id="messages-container" class="space-y-5 pt-4"></div>
+    </section>
+
+    <!-- TERMINAL / CALCULATOR TAB (Owner only) -->
+    <section id="tab-terminal" class="hidden owner-only-block pt-5 space-y-3">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-medium text-emerald-300">محاسب / ترمینال پیشرفته</div>
+          <a href="termux://open" class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-300">باز کردن Termux گوشی</a>
+        </div>
+        <div class="text-[11px] text-white/60 leading-relaxed">
+          دستورات داخلی: <code>help</code>، <code>ls</code>، <code>cat file</code>، <code>write file text</code>، <code>rm file</code>، <code>calc 12*8</code>، <code>date</code>، <code>clear</code>، <code>export</code>.
+          برای اجرای دستورات واقعی لینوکس روی گوشی، از <b>termux-bridge.js</b> (موجود در زیپ) استفاده کنید.
+        </div>
+        <div id="term-screen" class="bg-black/80 border border-white/10 rounded-xl p-3 h-72 overflow-y-auto font-mono text-xs text-emerald-300 space-y-1"></div>
+        <form onsubmit="runTerminalCmd(event)" class="flex gap-2">
+          <input id="term-input" autocomplete="off" placeholder="دستور را بنویسید (مثلاً help)..." class="flex-1 bg-black/60 rounded-xl px-3 py-2 text-xs font-mono border border-white/10 outline-none text-emerald-200" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-medium">اجرا</button>
+        </form>
+        <div class="flex flex-wrap gap-2 items-center text-[11px]">
+          <input id="bridge-url" placeholder="آدرس پل Termux محلی (مثال: http://127.0.0.1:8787)" class="flex-1 bg-black/40 rounded-lg px-2.5 py-1.5 border border-white/10 outline-none" />
+          <button onclick="saveBridgeUrl()" class="px-3 py-1.5 rounded-lg bg-white/10">اتصال به Termux</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMAGE TAB -->
+    <section id="tab-image" class="hidden pt-5 space-y-4">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <textarea id="image-prompt" rows="3" placeholder="توضیح تصویر..." class="w-full bg-black/40 rounded-xl p-3 text-sm outline-none border border-white/10"></textarea>
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="img-ratio" class="bg-black/40 rounded-xl px-3 py-2 text-xs border border-white/10">
+            <option value="1:1">1:1</option>
+            <option value="16:9" selected>16:9</option>
+            <option value="9:16">9:16</option>
+          </select>
+          <button onclick="generateStudioImage()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-xs font-medium">ساخت تصویر (Flux)</button>
+        </div>
+        <div class="text-[11px] text-white/55">نکته: تصویرساز داخل مرورگر به سرویس رایگان Pollinations متصل است؛ در صورت کندی یا خطا از دکمه تلاش مجدد استفاده کنید.</div>
+      </div>
+      <div id="image-gallery" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- MUSIC TAB -->
+    <section id="tab-music" class="hidden pt-5 space-y-4">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="text-sm font-medium">استودیو موزیک (رندر واقعی WAV + ذخیره دائمی در IndexedDB)</div>
+        <input id="music-file" type="file" accept="audio/*" class="block w-full text-xs text-white/70" />
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="space-y-1"><span>سرعت: <b id="lbl-rate">1.00x</b></span><input id="remix-rate" type="range" min="0.6" max="1.5" step="0.05" value="1" oninput="lblRate()" class="w-full"/></label>
+          <label class="space-y-1"><span>باس: <b id="lbl-bass">4 dB</b></span><input id="remix-bass" type="range" min="0" max="15" step="1" value="4" oninput="lblBass()" class="w-full"/></label>
+        </div>
+        <button onclick="renderAndSaveRemix()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-medium">رندر واقعی و ذخیره (WAV)</button>
+        <div id="music-status" class="text-[11px] text-white/60"></div>
+        <div id="music-list" class="space-y-2 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB (Owner only) -->
+    <section id="tab-settings" class="hidden owner-only-block pt-5 space-y-4">
+      <div id="admin-private-sections" class="glass rounded-2xl p-4 space-y-4 text-xs">
+        <div class="text-sm font-medium text-amber-300">تنظیمات و امنیت سرور (اختصاصی ادمین)</div>
+        <div class="space-y-1.5">
+          <label class="font-semibold text-white/80">آدرس Cloudflare Worker (پروکسی امن)</label>
+          <input id="worker-url" placeholder="https://your-worker.workers.dev" class="w-full bg-black/40 rounded-xl p-2.5 border border-white/10 outline-none" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="font-semibold text-white/80">توکن ادمین سمت سرور (ADMIN_TOKEN)</label>
+          <input id="admin-token" type="password" placeholder="همان ADMIN_TOKEN داخل Cloudflare Secrets" class="w-full bg-black/40 rounded-xl p-2.5 border border-white/10 outline-none" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="font-semibold text-white/80">تغییر رمز ورود محلی منوی ادمین</label>
+          <input id="owner-pin" type="password" placeholder="رمز جدید (اختیاری)" class="w-full bg-black/40 rounded-xl p-2.5 border border-white/10 outline-none" />
+        </div>
+        <div class="flex gap-2 pt-2 border-t border-white/10">
+          <button onclick="saveOwnerSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white">ذخیره تنظیمات</button>
+          <button onclick="logoutOwner()" class="px-4 py-2 rounded-xl bg-white/10">خروج از حالت ادمین</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Chips + Bottom Composer -->
+  <div id="composer" class="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#0b0d10] via-[#0b0d10]/95 to-transparent pt-3 pb-4 px-3">
+    <div id="attachment-pill" class="max-w-3xl mx-auto mb-1.5 hidden text-[11px] px-3 py-1 rounded-full bg-teal-900/60 border border-teal-500/30 text-teal-200 w-fit flex items-center gap-2">
+      <span id="attachment-name"></span>
+      <button onclick="clearAttachment()" class="text-rose-300">✕</button>
+    </div>
+    <div id="quick-chips" class="max-w-3xl mx-auto mb-2 flex flex-col items-end gap-1.5 text-xs">
+      <button onclick="quickAction('image')" class="px-3.5 py-1.5 rounded-full bg-[#151922] hover:bg-[#1e2430] border border-white/10 text-white/80 flex items-center gap-2">
+        <i data-lucide="image" class="w-3.5 h-3.5"></i><span>ایجاد تصویر</span>
+      </button>
+      <button onclick="quickAction('app')" class="px-3.5 py-1.5 rounded-full bg-[#151922] hover:bg-[#1e2430] border border-white/10 text-white/80 flex items-center gap-2">
+        <i data-lucide="hammer" class="w-3.5 h-3.5"></i><span>اپ بسازید</span>
+      </button>
+    </div>
+    <div class="max-w-3xl mx-auto glass rounded-3xl px-3 py-2 flex flex-col gap-1.5">
+      <textarea id="chat-input" rows="1" placeholder="هرچه خواستید بپرسید" class="flex-1 bg-transparent resize-none text-sm px-2 py-1.5 outline-none max-h-36"></textarea>
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-1.5">
+          <label class="p-2 rounded-full hover:bg-white/10 cursor-pointer text-white/75" title="ضمیمه فایل/PDF/OCR">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <input id="file-input" type="file" accept=".pdf,.txt,.js,.html,.css,.json,image/*" class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+          <button id="mode-pill" onclick="openModeSheet()" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-xs text-white/80 flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="mode-label">Fast</span>
+            <i data-lucide="chevron-down" class="w-3 h-3"></i>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="toggleVoiceInput()" title="تایپ صوتی" class="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white/80"><i data-lucide="mic" class="w-4 h-4"></i></button>
+          <button id="stop-btn" onclick="stopGeneration()" class="hidden px-3 py-1.5 rounded-full bg-rose-600 text-white text-xs flex items-center gap-1.5"><i data-lucide="square" class="w-3.5 h-3.5"></i><span>توقف</span></button>
+          <button id="send-btn" onclick="sendMessage()" class="px-3.5 py-1.5 rounded-full bg-white text-black hover:bg-white/90 text-xs font-medium flex items-center gap-1.5"><i data-lucide="audio-lines" class="w-3.5 h-3.5"></i><span>ارسال</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Drawer -->
+  <div id="history-drawer" class="fixed inset-0 z-50 hidden bg-black/70 justify-start" onclick="if(event.target===this)closeHistoryDrawer()">
+    <div class="glass w-80 max-w-[85vw] h-full p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between"><span class="text-sm font-semibold">تاریخچه گفتگوها</span><button onclick="closeHistoryDrawer()" class="p-1.5 rounded-lg hover:bg-white/10">✕</button></div>
+      <input id="history-search" oninput="renderHistoryList()" placeholder="جستجو در چت‌ها..." class="w-full bg-black/40 rounded-xl px-3 py-2 text-xs border border-white/10 outline-none" />
+      <div id="history-list" class="flex-1 overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Live Code Preview Modal -->
+  <div id="preview-modal" class="fixed inset-0 z-50 hidden bg-black/80 items-center justify-center p-3">
+    <div class="glass w-full max-w-4xl h-[85vh] rounded-2xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10 text-xs"><span class="font-semibold">پیش‌نمایش زنده کد</span><button onclick="closePreviewModal()" class="px-3 py-1 rounded-lg bg-white/10">بستن</button></div>
+      <iframe id="preview-iframe" sandbox="allow-scripts" class="flex-1 w-full bg-white"></iframe>
+    </div>
+  </div>
+
+  <!-- Mode & Provider Sheet -->
+  <div id="mode-sheet" class="fixed inset-0 z-50 hidden bg-black/70 items-end justify-center" onclick="if(event.target===this)closeModeSheet()">
+    <div class="glass w-full max-w-md rounded-t-3xl p-4 space-y-1.5 max-h-[80vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-2"></div>
+      <button onclick="setModel('gemini','gemini-3.8-flash','Fast')" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs"><div><b>Fast</b> — Gemini 3.8 Flash</div><div class="text-[11px] text-white/55">سریع و پیش‌فرض (با استریم SSE)</div></button>
+      <button onclick="setModel('gemini','gemini-3.8-flash','Build')" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs"><div><b>Build</b> — Gemini Code</div><div class="text-[11px] text-white/55">ساخت اپ و کدنویسی</div></button>
+      <button onclick="setModel('gemini','gemini-3.8-pro','Expert')" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs"><div><b>Expert</b> — Gemini 3.8 Pro</div><div class="text-[11px] text-white/55">تحلیل عمیق‌تر</div></button>
+      <button onclick="setModel('grok','grok-2-latest','Grok')" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs"><div><b>Grok</b> — xAI API (Streaming)</div><div class="text-[11px] text-white/55">نیازمند XAI_API_KEY در Worker</div></button>
+      <button onclick="setModel('openrouter','meta-llama/llama-3.3-70b-instruct:free','OpenRouter')" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs"><div><b>OpenRouter</b> — Free/Multi (Streaming)</div><div class="text-[11px] text-white/55">نیازمند OPENROUTER_API_KEY در Worker</div></button>
+      <div class="owner-only-block pt-2 border-t border-white/10 space-y-1">
+        <button onclick="switchTab('terminal');closeModeSheet()" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs">محاسب / ترمینال (Admin)</button>
+        <button onclick="switchTab('image');closeModeSheet()" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs">استودیو تصویر (Admin)</button>
+        <button onclick="switchTab('music');closeModeSheet()" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs">استودیو موزیک (Admin)</button>
+        <button onclick="switchTab('settings');closeModeSheet()" class="w-full text-right p-3 rounded-xl hover:bg-white/10 text-xs">تنظیمات و امنیت (Admin)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-dot Menu -->
+  <div id="msg-menu" class="fixed z-50 hidden glass rounded-2xl p-1.5 text-xs w-44 shadow-xl">
+    <button id="menu-preview" class="hidden w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 text-teal-300">پیش‌نمایش زنده کد</button>
+    <button id="menu-edit" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10">ویرایش</button>
+    <button id="menu-share" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10">اشتراک‌گذاری</button>
+    <button id="menu-delete" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 text-rose-400">حذف</button>
+  </div>
+
+  <script src="./js/app.js"></script>
+</body>
+</html>
