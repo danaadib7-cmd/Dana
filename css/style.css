@@ -1,0 +1,76 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #14181f;
+  --panel-2: #1b212b;
+  --border: rgba(255, 255, 255, 0.14);
+  --text: #f3f4f6;
+  --muted: rgba(243, 244, 246, 0.62);
+  --accent: #d4af37;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  font-family: system-ui, -apple-system, "Vazirmatn", sans-serif;
+  direction: rtl;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app, main, .chat-container, .messages, .content, .panel {
+  background: transparent;
+  color: var(--text);
+}
+
+header, nav, #owner-nav {
+  background: var(--panel) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+#owner-nav button,
+.tab-btn,
+button {
+  background: var(--panel-2);
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+#chat-input,
+textarea,
+input,
+select {
+  background: var(--panel-2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px;
+  outline: none;
+}
+
+#chat-input::placeholder,
+textarea::placeholder,
+input::placeholder {
+  color: var(--muted) !important;
+}
+
+.msg, .message, .bubble, .card, .modal {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+}
+
+.badge-admin, [data-admin-badge] {
+  color: var(--accent) !important;
+}
