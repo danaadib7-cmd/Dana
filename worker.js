@@ -152,8 +152,7 @@ export default {
           );
         }
 
-        const requestedModel =
-          !model || model.includes("2.5") ? PRIMARY_GEMINI_MODEL : model;
+        const requestedModel = !model || model.includes("2.5") ? PRIMARY_GEMINI_MODEL : model;
 
         try {
           reply = await callGemini(env.GEMINI_API_KEY, requestedModel, prompt, lang);
