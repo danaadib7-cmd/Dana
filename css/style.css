@@ -74,3 +74,77 @@ input::placeholder {
 .badge-admin, [data-admin-badge] {
   color: var(--accent) !important;
 }
+.dana-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.dana-chip {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.dana-chip.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #fff;
+}
+.dana-canvas-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 12px;
+}
+.dana-canvas-backdrop.open { display: flex; }
+.dana-canvas-box {
+  width: 100%;
+  max-width: 780px;
+  max-height: 88vh;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dana-canvas-head, .dana-canvas-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #1e293b;
+}
+.dana-canvas-editor {
+  width: 100%;
+  min-height: 320px;
+  flex: 1;
+  background: #020617;
+  color: #e2e8f0;
+  border: 0;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+.dana-attach-preview {
+  font-size: 12px;
+  color: #93c5fd;
+  margin-top: 4px;
+}
+ .dana-chip.active {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #fff !important;
+}
+ 
