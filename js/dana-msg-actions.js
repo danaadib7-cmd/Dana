@@ -16,7 +16,7 @@
         padding-top: 8px;
         border-top: 1px solid rgba(255, 255, 255, 0.14);
         position: relative;
-        z-index: 10;
+        z-index: 20;
       }
       .dana-act-btn {
         display: inline-flex;
@@ -38,19 +38,17 @@
       .dana-btn-more { background: linear-gradient(135deg, #334155, #1e293b) !important; }
 
       .dana-more-menu {
-        position: absolute;
-        bottom: 118%;
-        right: 0;
+        position: fixed;
         background: #0f172a;
         border: 1px solid #475569;
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 6px;
         display: none;
         flex-direction: column;
         gap: 4px;
-        min-width: 195px;
-        z-index: 9999;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+        min-width: 210px;
+        z-index: 99999;
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
       }
       .dana-more-menu.open { display: flex; }
       .dana-more-menu button {
@@ -58,8 +56,8 @@
         color: #f8fafc !important;
         border: 0 !important;
         text-align: right;
-        padding: 7px 10px;
-        border-radius: 7px;
+        padding: 9px 12px;
+        border-radius: 8px;
         font-size: 12px;
         cursor: pointer;
       }
@@ -114,6 +112,10 @@
       caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
     }
     location.reload();
+  }
+
+  function closeAllMenus() {
+    document.querySelectorAll(".dana-more-menu.open").forEach((m) => m.classList.remove("open"));
   }
 
   function attachActions(messageEl) {
@@ -196,7 +198,7 @@
     dlBtn.onclick = (e) => {
       e.stopPropagation();
       downloadMessage(rawText);
-      menu.classList.remove("open");
+      closeAllMenus();
     };
 
     const savedListBtn = document.createElement("button");
@@ -217,6 +219,7 @@
       e.stopPropagation();
       deleteMessageFromStorage(rawText);
       messageEl.remove();
+      closeAllMenus();
     };
 
     const clearAllBtn = document.createElement("button");
@@ -229,16 +232,23 @@
     };
 
     menu.append(dlBtn, savedListBtn, delOneBtn, clearAllBtn);
+    document.body.appendChild(menu);
 
     moreBtn.onclick = (e) => {
       e.stopPropagation();
-      document.querySelectorAll(".dana-more-menu.open").forEach((m) => {
-        if (m !== menu) m.classList.remove("open");
-      });
-      menu.classList.toggle("open");
+      const wasOpen = menu.classList.contains("open");
+      closeAllMenus();
+      if (!wasOpen) {
+        const rect = moreBtn.getBoundingClientRect();
+        menu.style.left = "16px";
+        menu.style.right = "auto";
+        menu.style.top = "auto";
+        menu.style.bottom = `${Math.max(16, window.innerHeight - rect.top + 8)}px`;
+        menu.classList.add("open");
+      }
     };
 
-    bar.append(copyBtn, shareBtn, saveBtn, publishBtn, moreBtn, menu);
+    bar.append(copyBtn, shareBtn, saveBtn, publishBtn, moreBtn);
     messageEl.appendChild(bar);
   }
 
@@ -249,9 +259,8 @@
     candidates.forEach((el) => attachActions(el));
   }
 
-  document.addEventListener("click", () => {
-    document.querySelectorAll(".dana-more-menu.open").forEach((m) => m.classList.remove("open"));
-  });
+  document.addEventListener("click", closeAllMenus);
+  window.addEventListener("scroll", closeAllMenus, true);
 
   window.DanaAttachMessageActions = attachActions;
   window.DanaClearHistoryAndReload = clearAllHistory;
