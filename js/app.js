@@ -1,370 +1,459 @@
-// تنظیمات اصلی برنامه Dana AI
-// اگر آدرس Cloudflare Worker خودت چیز دیگری است، فقط این خط را عوض کن
-const DEFAULT_WORKER_URL = "https://dana-ai.dlrba.workers.dev";
-const STORAGE_KEYS = {
-  workerUrl: "dana_worker_url",
-  adminToken: "dana_admin_token",
-  history: "dana_chat_history_v1",
-  model: "dana_selected_model",
-  provider: "dana_selected_provider"
-};
+(() => {
+  const DEFAULT_WORKER_URL = "https://dana-ai.dlrba.workers.dev";
+  const REQUEST_TIMEOUT_MS = 25000;
+  const STORAGE = {
+    workerUrl: "dana_worker_url",
+    adminToken: "dana_admin_token",
+    ownerPin: "dana_owner_pin",
+    isOwner: "dana_is_owner",
+    privateMode: "dana_private_mode",
+    provider: "dana_provider",
+    model: "dana_model",
+    mode: "dana_mode",
+    history: "dana_chat_history_v1"
+  };
 
-let currentModel = localStorage.getItem(STORAGE_KEYS.model) || "gemini-3.8-flash";
-let currentProvider = localStorage.getItem(STORAGE_KEYS.provider) || "gemini";
-let chatHistory = [];
+  let abortController = null;
+  let pendingAttachment = null;
+  let brandTapCount = 0;
+  let brandTapTimer = null;
+  let recognition = null;
+  let swRegistration = null;
 
-// دریافت آدرس Worker از localStorage یا مقدار پیش‌فرض
-function getWorkerUrl() {
-  return (localStorage.getItem(STORAGE_KEYS.workerUrl) || DEFAULT_WORKER_URL).trim();
-}
+  const state = {
+    workerUrl: getLS(STORAGE.workerUrl) || DEFAULT_WORKER_URL,
+    adminToken: getLS(STORAGE.adminToken) || "",
+    ownerPin: getLS(STORAGE.ownerPin) || "admin",
+    isOwner: getLS(STORAGE.isOwner) === "1",
+    privateMode: getLS(STORAGE.privateMode) === "1",
+    provider: getLS(STORAGE.provider) || "gemini",
+    model: getLS(STORAGE.model) || "gemini-3.8-flash",
+    mode: getLS(STORAGE.mode) || "Fast",
+    activeTab: "chat",
+    busy: false,
+    history: loadHistory()
+  };
 
-// دریافت توکن ادمین (در صورت وجود)
-function getAdminToken() {
-  return (localStorage.getItem(STORAGE_KEYS.adminToken) || "").trim();
-}
-
-// پیدا کردن کانتینر پیام‌ها در index.html
-function getChatContainer() {
-  return (
-    document.getElementById("chat-messages") ||
-    document.getElementById("messages") ||
-    document.getElementById("chat-container") ||
-    document.querySelector(".messages") ||
-    document.querySelector(".chat-container") ||
-    document.querySelector("main") ||
-    document.body
-  );
-}
-
-// پیدا کردن ورودی متن پیام در index.html
-function getChatInput() {
-  return (
-    document.getElementById("chat-input") ||
-    document.getElementById("user-input") ||
-    document.getElementById("prompt-input") ||
-    document.querySelector("textarea") ||
-    document.querySelector("input[type='text']")
-  );
-}
-
-// اسکرول خودکار به پایین چت
-function scrollToBottom() {
-  const box = getChatContainer();
-  if (box) {
-    box.scrollTop = box.scrollHeight;
+  function getLS(k) {
+    try { return localStorage.getItem(k) || ""; } catch { return ""; }
   }
-}
-
-// ساخت حباب پیام در صفحه
-function addMessage(role, text, save = true) {
-  const container = getChatContainer();
-  const el = document.createElement("div");
-
-  el.className = `msg message bubble ${role === "user" ? "user-message" : "assistant-message ai-message"}`;
-  el.dataset.role = role;
-  el.dataset.rawText = String(text || "");
-
-  el.style.whiteSpace = "pre-wrap";
-  el.style.padding = "12px 14px";
-  el.style.margin = "10px 0";
-  el.style.borderRadius = "14px";
-  el.style.maxWidth = "92%";
-  el.style.lineHeight = "1.7";
-
-  if (role === "user") {
-    el.style.alignSelf = "flex-start";
-    el.style.marginRight = "auto";
-    el.style.background = "#1e293b";
-    el.style.border = "1px solid rgba(148, 163, 184, 0.35)";
-  } else {
-    el.style.alignSelf = "flex-end";
-    el.style.marginLeft = "auto";
-    el.style.background = "#14181f";
-    el.style.border = "1px solid rgba(255, 255, 255, 0.14)";
+  function setLS(k, v) {
+    try { localStorage.setItem(k, v); } catch {}
   }
+  const $ = (id) => document.getElementById(id);
 
-  const content = document.createElement("div");
-  content.className = "msg-text";
-  content.textContent = String(text || "");
-  el.appendChild(content);
-
-  container.appendChild(el);
-  scrollToBottom();
-
-  // اتصال دکمه‌های کپی، اشتراک‌گذاری، ذخیره، انتشار و سه‌نقطه
-  if (role === "assistant" && typeof window.DanaAttachMessageActions === "function") {
-    window.DanaAttachMessageActions(el);
+  function injectAmbientStyles() {
+    if (document.getElementById("dana-ambient-style")) return;
+    const st = document.createElement("style");
+    st.id = "dana-ambient-style";
+    st.textContent = `
+      header button, header a, nav button, nav a, #mode-btn, #private-btn {
+        color: #f8fafc !important;
+        opacity: 1 !important;
+      }
+      #send-btn {
+        background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255,255,255,0.28) !important;
+        box-shadow: 0 6px 22px rgba(16,185,129,0.32) !important;
+        border-radius: 9999px !important;
+        opacity: 1 !important;
+      }
+      .dana-dots { display:inline-flex; align-items:center; gap:6px; padding:4px 2px; }
+      .dana-dots span {
+        width:9px; height:9px; border-radius:9999px;
+        animation: danaSpinBounce 1.1s infinite ease-in-out;
+      }
+      .dana-dots span:nth-child(1) { background:#34d399; animation-delay:0s; }
+      .dana-dots span:nth-child(2) { background:#38bdf8; animation-delay:.18s; }
+      .dana-dots span:nth-child(3) { background:#a78bfa; animation-delay:.36s; }
+      @keyframes danaSpinBounce {
+        0%, 80%, 100% { transform:translateY(0) scale(.82) rotate(0deg); opacity:.55; }
+        40% { transform:translateY(-6px) scale(1.18) rotate(180deg); opacity:1; }
+      }
+      .dana-toast {
+        position: fixed;
+        bottom: 88px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.96);
+        color: #f8fafc;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        padding: 8px 16px;
+        border-radius: 9999px;
+        font-size: 12px;
+        z-index: 100000;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      }
+    `;
+    document.head.appendChild(st);
   }
 
-  if (save) {
-    chatHistory.push({ role, type: "text", text: String(text || ""), time: Date.now() });
+  function showToast(msg) {
+    const old = document.querySelector(".dana-toast");
+    if (old) old.remove();
+    const el = document.createElement("div");
+    el.className = "dana-toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  }
+
+  function loadHistory() {
     try {
-      localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(chatHistory.slice(-100)));
-    } catch {
-      // اگر حافظه پر بود خطا ندهد
-    }
+      const p = JSON.parse(getLS(STORAGE.history) || "[]");
+      return Array.isArray(p) ? p : [];
+    } catch { return []; }
+  }
+  function saveHistory() {
+    if (!state.privateMode) setLS(STORAGE.history, JSON.stringify(state.history.slice(-40)));
   }
 
-  return el;
-}
+  function applyOwnerUI() {
+    const show = state.isOwner;
+    document.querySelectorAll(".owner-only").forEach((el) => { el.style.display = show ? "flex" : "none"; });
+    const badge = $("owner-badge");
+    if (badge) badge.style.display = show ? "inline-flex" : "none";
+  }
 
-// ساخت حباب نمایش تصویر تولیدشده
-function addImageMessage(imageUrl, promptText, save = true) {
-  const container = getChatContainer();
-  const el = document.createElement("div");
-  el.className = "msg message bubble assistant-message ai-message";
-  el.dataset.role = "assistant";
-  el.dataset.rawText = promptText || "تصویر تولیدشده توسط Dana AI";
+  function syncSettings() {
+    if ($("worker-url")) $("worker-url").value = state.workerUrl;
+    if ($("admin-token")) $("admin-token").value = state.adminToken;
+  }
 
-  el.style.padding = "12px";
-  el.style.margin = "10px 0";
-  el.style.borderRadius = "14px";
-  el.style.maxWidth = "92%";
-  el.style.background = "#14181f";
-  el.style.border = "1px solid rgba(255, 255, 255, 0.14)";
+  function updateQuota(rem, adm) {
+    const el = $("quota-badge");
+    if (el) el.textContent = adm === "1" ? "∞ Admin" : (rem || "--");
+  }
 
-  const img = document.createElement("img");
-  img.src = imageUrl;
-  img.alt = promptText || "Generated Image";
-  img.style.width = "100%";
-  img.style.maxWidth = "512px";
-  img.style.borderRadius = "10px";
-  img.style.display = "block";
+  function appendMsg(role, text, isLoading = false, attachActions = false) {
+    const hero = $("empty-hero");
+    if (hero) hero.style.display = "none";
+    const box = $("messages-container");
+    if (!box) return null;
+    const d = document.createElement("div");
+    d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " +
+      (role === "user"
+        ? "bg-emerald-500/10 border-emerald-400/25 mr-8"
+        : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]");
+    d.dataset.role = role;
+    d.dataset.rawText = String(text || "");
+    if (isLoading) {
+      d.dataset.danaActionsAttached = "1";
+      d.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    } else {
+      d.textContent = text;
+      if (role === "assistant" && attachActions && typeof window.DanaAttachMessageActions === "function") {
+        window.DanaAttachMessageActions(d);
+      }
+    }
+    box.appendChild(d);
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    return d;
+  }
 
-  const caption = document.createElement("div");
-  caption.textContent = promptText || "";
-  caption.style.fontSize = "12px";
-  caption.style.opacity = "0.8";
-  caption.style.marginTop = "8px";
-
-  const dl = document.createElement("a");
-  dl.href = imageUrl;
-  dl.download = `dana-image-${Date.now()}.png`;
-  dl.textContent = "دانلود تصویر";
-  dl.style.display = "inline-block";
-  dl.style.marginTop = "8px";
-  dl.style.padding = "6px 12px";
-  dl.style.borderRadius = "8px";
-  dl.style.background = "#2563eb";
-  dl.style.color = "#fff";
-  dl.style.textDecoration = "none";
-  dl.style.fontSize = "12px";
-
-  el.append(img, caption, dl);
-  container.appendChild(el);
-  scrollToBottom();
-
-  if (save) {
-    chatHistory.push({
-      role: "assistant",
-      type: "image",
-      imageUrl,
-      text: promptText || "",
-      time: Date.now()
+  function renderSavedHistoryOnLoad() {
+    if (state.privateMode || !state.history.length) return;
+    const box = $("messages-container");
+    if (!box) return;
+    box.innerHTML = "";
+    state.history.slice(-20).forEach((item) => {
+      if (!item || !item.role || !item.text) return;
+      appendMsg(item.role, item.text, false, item.role === "assistant");
     });
-    try {
-      localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(chatHistory.slice(-50)));
-    } catch {
-      // تصاویر Base64 ممکن است از سهمیه localStorage بزرگ‌تر شوند
+  }
+
+  function parseImageIntent(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return null;
+    const prefixRegex =
+      /^(?:لطفاً\s+|لطفا\s+)?(?:یک\s+)?(?:پرامپت\s+)?(?:تصویر|عکس|بنر|پوستر|لوگو|نقاشی)\s*(?:بنویس|بساز|بکش|طراحی کن|درست کن|ایجاد کن)?\s*[:\-–—]?\s*/i;
+    const isImageKeyword =
+      /(?:^|\s)(?:عکس\s+بساز|تصویر\s+بساز|بنر\s+بساز|ایجاد\s+تصویر|ساخت\s+تصویر|پوستر\s+بساز|لوگو\s+بساز|generate\s+image|create\s+image|draw\s+|make\s+an?\s+image)/i.test(
+        text
+      ) || /^یک\s+پرامپت\s+تصویر/i.test(text);
+    if (!isImageKeyword) return null;
+    return text.replace(prefixRegex, "").trim() || text;
+  }
+
+  window.switchTab = (tab) => {
+    if (["terminal", "settings"].includes(tab) && !state.isOwner) {
+      state.isOwner = true;
+      setLS(STORAGE.isOwner, "1");
+      applyOwnerUI();
     }
-  }
+    state.activeTab = tab;
+    ["chat", "terminal", "image", "music", "settings"].forEach((t) => {
+      const sec = $("tab-" + t);
+      if (!sec) return;
+      const on = t === tab;
+      sec.classList.toggle("hidden", !on);
+      sec.style.display = on ? (t === "chat" ? "flex" : "block") : "none";
+    });
+    const comp = $("composer");
+    if (comp) comp.style.display = tab === "chat" ? "block" : "none";
+    if (tab === "settings") syncSettings();
+  };
 
-  return el;
-}
+  window.handleBrandTap = () => {
+    brandTapCount += 1;
+    clearTimeout(brandTapTimer);
+    brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1400);
+    if (brandTapCount >= 3) {
+      brandTapCount = 0;
+      state.isOwner = true;
+      setLS(STORAGE.isOwner, "1");
+      applyOwnerUI();
+      window.switchTab("settings");
+    }
+  };
 
-// بررسی می‌کند آیا پیام کاربر درخواست ساخت تصویر است یا نه
-function parseImageIntent(rawText) {
-  const text = String(rawText || "").trim();
-  if (!text) return null;
+  window.saveOwnerSettings = () => {
+    state.workerUrl = ($("worker-url")?.value || DEFAULT_WORKER_URL).trim().replace(/\/+$/, "");
+    state.adminToken = ($("admin-token")?.value || "").trim();
+    const pin = ($("owner-pin")?.value || "").trim();
+    if (pin) state.ownerPin = pin;
+    setLS(STORAGE.workerUrl, state.workerUrl);
+    setLS(STORAGE.adminToken, state.adminToken);
+    setLS(STORAGE.ownerPin, state.ownerPin);
+    state.isOwner = true;
+    setLS(STORAGE.isOwner, "1");
+    applyOwnerUI();
+    updateQuota("", state.adminToken ? "1" : "0");
+    showToast("تنظیمات ذخیره شد.");
+  };
 
-  const prefixRegex =
-    /^(?:لطفاً\s+|لطفا\s+)?(?:یک\s+)?(?:پرامپت\s+)?(?:تصویر|عکس|بنر|پوستر|لوگو|نقاشی)\s*(?:بنویس|بساز|بکش|طراحی کن|درست کن|ایجاد کن)?\s*[:\-–—]?\s*/i;
+  window.logoutOwner = () => {
+    state.isOwner = false;
+    setLS(STORAGE.isOwner, "0");
+    applyOwnerUI();
+    window.switchTab("chat");
+  };
 
-  const isImageKeyword =
-    /(?:^|\s)(?:عکس\s+بساز|تصویر\s+بساز|بنر\s+بساز|ایجاد\s+تصویر|ساخت\s+تصویر|پوستر\s+بساز|لوگو\s+بساز|generate\s+image|create\s+image|draw\s+|make\s+an?\s+image)/i.test(
-      text
-    ) || /^یک\s+پرامپت\s+تصویر/i.test(text);
+  window.togglePrivateMode = () => {
+    state.privateMode = !state.privateMode;
+    setLS(STORAGE.privateMode, state.privateMode ? "1" : "0");
+    if ($("private-label")) $("private-label").textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
+    showToast(state.privateMode ? "حالت خصوصی فعال شد" : "حالت خصوصی غیرفعال شد");
+  };
 
-  if (!isImageKeyword) return null;
+  window.openHistoryDrawer = () => {
+    const d = $("history-drawer");
+    if (d) { d.classList.remove("hidden"); d.style.display = "flex"; window.renderHistoryList(); }
+  };
+  window.closeHistoryDrawer = () => {
+    const d = $("history-drawer");
+    if (d) { d.classList.add("hidden"); d.style.display = "none"; }
+  };
+  window.renderHistoryList = () => {
+    const list = $("history-list");
+    if (!list) return;
+    const q = ($("history-search")?.value || "").trim().toLowerCase();
+    const items = state.history.filter((m) => (m.text || "").toLowerCase().includes(q));
+    list.innerHTML = items.length
+      ? items.slice(-20).reverse().map((m) => `<div class="p-2 rounded bg-white/5">${(m.text || "").slice(0, 80)}</div>`).join("")
+      : '<div class="text-white/40 text-center py-4">خالی است</div>';
+  };
 
-  const cleanPrompt = text.replace(prefixRegex, "").trim();
-  return cleanPrompt || text;
-}
+  window.startNewChat = () => {
+    state.history = [];
+    saveHistory();
+    if ($("messages-container")) $("messages-container").innerHTML = "";
+    if ($("empty-hero")) $("empty-hero").style.display = "flex";
+    window.switchTab("chat");
+  };
 
-// ارسال مستقیم درخواست تصویر به Cloudflare Worker
-async function sendImageRequestToWorker(workerUrl, prompt) {
-  const headers = { "Content-Type": "application/json" };
-  const token = getAdminToken();
-  if (token) headers["X-Admin-Token"] = token;
+  window.openModeSheet = () => { const m = $("mode-sheet"); if (m) { m.classList.remove("hidden"); m.style.display = "flex"; } };
+  window.closeModeSheet = () => { const m = $("mode-sheet"); if (m) { m.classList.add("hidden"); m.style.display = "none"; } };
+  window.setModel = (provider, model, mode) => {
+    state.provider = provider; state.model = model; state.mode = mode;
+    setLS(STORAGE.provider, provider); setLS(STORAGE.model, model); setLS(STORAGE.mode, mode);
+    if ($("mode-label")) $("mode-label").textContent = mode;
+    window.closeModeSheet();
+  };
 
-  const res = await fetch(workerUrl, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      action: "image",
-      prompt
-    })
-  });
+  window.quickAction = (kind) => {
+    const inp = $("chat-input");
+    if (!inp) return;
+    inp.value = kind === "image" ? "یک پرامپت تصویر بنویس: " : "یک اپ تک‌فایله HTML/CSS/JS بساز: ";
+    inp.focus();
+  };
 
-  const raw = await res.text();
-  let data = {};
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    data = { error: raw };
-  }
+  window.clearAttachment = () => {
+    pendingAttachment = null;
+    if ($("file-input")) $("file-input").value = "";
+    $("attachment-pill")?.classList.add("hidden");
+  };
+  window.handleFileUpload = async (e) => {
+    const f = e.target?.files?.[0]; if (!f) return;
+    const txt = await f.text().catch(() => "");
+    pendingAttachment = { name: f.name, content: txt.slice(0, 12000) };
+    if ($("attachment-name")) $("attachment-name").textContent = f.name;
+    $("attachment-pill")?.classList.remove("hidden");
+  };
 
-  if (!res.ok || !data.imageUrl) {
-    throw new Error(data?.error || `HTTP ${res.status}`);
-  }
+  window.toggleVoiceInput = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { showToast("تشخیص صدا در این مرورگر پشتیبانی نمی‌شود."); return; }
+    if (recognition) { recognition.stop(); recognition = null; return; }
+    recognition = new SR();
+    recognition.lang = "fa-IR";
+    recognition.onresult = (ev) => {
+      const t = ev.results?.[0]?.[0]?.transcript || "";
+      if ($("chat-input") && t) $("chat-input").value += ($("chat-input").value ? " " : "") + t;
+    };
+    recognition.start();
+  };
 
-  return data.imageUrl;
-}
+  window.stopGeneration = () => abortController?.abort();
+  window.closePreviewModal = () => { const m = $("preview-modal"); if (m) { m.classList.add("hidden"); m.style.display = "none"; } };
 
-// پردازش خودکار درخواست تصویر
-async function handleSendWithAutoImage(rawInput, workerUrl) {
-  const imagePrompt = parseImageIntent(rawInput);
-  if (!imagePrompt) return false;
+  window.generateImage = async () => {
+    const promptEl = $("image-prompt") || $("chat-input");
+    const ratioEl = $("image-ratio");
+    const outEl = $("image-result") || $("tab-image");
+    const prompt = (promptEl?.value || "").trim();
+    if (!prompt) { showToast("ابتدا توضیح تصویر را بنویس."); return; }
+    const ratio = ratioEl?.value || "16:9";
+    const [w, h] = ratio === "1:1" ? [1024, 1024] : ratio === "9:16" ? [768, 1344] : [1280, 720];
+    const seed = Math.floor(Math.random() * 999999);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+    let box = $("image-preview-box");
+    if (!box && outEl) {
+      box = document.createElement("div");
+      box.id = "image-preview-box";
+      box.className = "mt-4 space-y-2";
+      outEl.appendChild(box);
+    }
+    if (box) {
+      box.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+      const img = new Image();
+      img.src = url;
+      img.alt = prompt;
+      img.className = "w-full rounded-2xl border border-white/15";
+      img.onload = () => {
+        box.innerHTML = "";
+        box.appendChild(img);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "dana-banner.png";
+        a.target = "_blank";
+        a.className = "inline-block text-xs px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30";
+        a.textContent = "باز کردن / دانلود تصویر";
+        box.appendChild(a);
+      };
+      img.onerror = () => {
+        box.innerHTML = `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-400/30 text-xs">بارگذاری تصویر ناموفق بود. <a class="underline" href="${url}" target="_blank">لینک مستقیم</a></div>`;
+      };
+    }
+  };
 
-  const loadingEl = addMessage("assistant", "در حال ساخت تصویر...", false);
-  try {
-    const imageUrl = await sendImageRequestToWorker(workerUrl, imagePrompt);
-    loadingEl.remove();
-    addImageMessage(imageUrl, imagePrompt);
-  } catch (err) {
-    loadingEl.querySelector(".msg-text").textContent =
-      `خطای ساخت تصویر: ${err?.message || err}`;
-  }
-  return true;
-}
+  window.sendMessage = async () => {
+    const inp = $("chat-input");
+    const raw = (inp?.value || "").trim();
+    if ((!raw && !pendingAttachment) || state.busy) return;
+    state.busy = true;
+    const prompt = pendingAttachment ? `${raw}\n\n[ضمیمه: ${pendingAttachment.name}]\n${pendingAttachment.content}` : raw;
+    appendMsg("user", raw || pendingAttachment.name, false, false);
+    state.history.push({ role: "user", text: prompt });
+    saveHistory();
+    window.clearAttachment();
+    if (inp) inp.value = "";
+    const botEl = appendMsg("assistant", "", true, false);
+    $("send-btn")?.classList.add("hidden");
+    $("stop-btn")?.classList.remove("hidden");
 
-// تابع اصلی ارسال پیام (متصل به دکمه ارسال در index.html)
-async function sendMessage(customText) {
-  const input = getChatInput();
-  const text = String(customText !== undefined ? customText : input?.value || "").trim();
-  if (!text) return;
-
-  if (customText === undefined && input) {
-    input.value = "";
-  }
-
-  addMessage("user", text);
-
-  const workerUrl = getWorkerUrl();
-
-  // ۱. اگر دستور ساخت تصویر بود، مستقیم به action: "image" برود
-  const handledAsImage = await handleSendWithAutoImage(text, workerUrl);
-  if (handledAsImage) return;
-
-  // ۲. در غیر این صورت، ارسال چت متنی معمولی
-  const loadingEl = addMessage("assistant", "در حال فکر کردن...", false);
-
-  try {
+    abortController = new AbortController();
+    const timeoutId = setTimeout(() => abortController?.abort(), REQUEST_TIMEOUT_MS);
     const headers = { "Content-Type": "application/json" };
-    const token = getAdminToken();
-    if (token) headers["X-Admin-Token"] = token;
+    if (state.adminToken) headers["X-Admin-Token"] = state.adminToken;
 
-    const res = await fetch(workerUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        action: "chat",
-        provider: currentProvider,
-        model: currentModel,
-        lang: "fa",
-        prompt: text
-      })
-    });
+    const imagePrompt = !pendingAttachment ? parseImageIntent(raw) : null;
+    const endpoint = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, "");
 
-    const reply = await res.text();
-    loadingEl.remove();
+    try {
+      const payload = imagePrompt
+        ? { action: "image", prompt: imagePrompt }
+        : { prompt, provider: state.provider, model: state.model, mode: state.mode, stream: false, lang: "fa" };
 
-    if (!res.ok) {
-      let errMsg = reply;
-      try {
-        const parsed = JSON.parse(reply);
-        errMsg = parsed.error || reply;
-      } catch {
-        // متن خام را نشان بده
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        signal: abortController.signal,
+        body: JSON.stringify(payload)
+      });
+      updateQuota(res.headers.get("X-Quota-Remaining"), res.headers.get("X-Admin-Verified"));
+      const txt = await res.text();
+
+      if (!res.ok) {
+        if (botEl) {
+          botEl.dataset.danaActionsAttached = "";
+          botEl.textContent = `خطای سرور (${res.status}): ${txt.slice(0, 200)}`;
+          botEl.dataset.rawText = botEl.textContent;
+          window.DanaAttachMessageActions?.(botEl);
+        }
+        return;
       }
-      addMessage("assistant", `خطای سرور (${res.status}): ${errMsg}`);
-      return;
+
+      if (imagePrompt) {
+        let data = {};
+        try { data = JSON.parse(txt); } catch {}
+        if (data.imageUrl && botEl) {
+          botEl.dataset.danaActionsAttached = "";
+          botEl.innerHTML = `<img src="${data.imageUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" />`;
+          botEl.dataset.rawText = data.imageUrl;
+          window.DanaAttachMessageActions?.(botEl);
+          state.history.push({ role: "assistant", text: data.imageUrl });
+          saveHistory();
+          return;
+        }
+      }
+
+      if (botEl) {
+        botEl.dataset.danaActionsAttached = "";
+        botEl.textContent = txt || "پاسخ خالی بود.";
+        botEl.dataset.rawText = botEl.textContent;
+        window.DanaAttachMessageActions?.(botEl);
+      }
+      state.history.push({ role: "assistant", text: txt });
+      saveHistory();
+    } catch (err) {
+      if (botEl) {
+        botEl.dataset.danaActionsAttached = "";
+        botEl.textContent = err?.name === "AbortError"
+          ? "زمان پاسخ‌گویی تمام شد (تایم‌اوت). دوباره تلاش کنید."
+          : "خطای شبکه (CORS/Worker/VPN): " + (err?.message || "Failed to fetch");
+        botEl.dataset.rawText = botEl.textContent;
+        window.DanaAttachMessageActions?.(botEl);
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      state.busy = false;
+      abortController = null;
+      $("stop-btn")?.classList.add("hidden");
+      $("send-btn")?.classList.remove("hidden");
     }
+  };
 
-    addMessage("assistant", reply || "پاسخی دریافت نشد.");
-  } catch (err) {
-    loadingEl.remove();
-    addMessage("assistant", `خطای اتصال: ${err?.message || err}`);
-  }
-}
+  window.applySwUpdate = () => swRegistration?.waiting?.postMessage({ type: "SKIP_WAITING" });
 
-// توابع کمکی که ممکن است در onclickهای index.html صدا زده شوند
-window.sendMessage = sendMessage;
-
-window.setModel = function (provider, model, label) {
-  currentProvider = provider || "gemini";
-  currentModel = model || "gemini-3.8-flash";
-  localStorage.setItem(STORAGE_KEYS.provider, currentProvider);
-  localStorage.setItem(STORAGE_KEYS.model, currentModel);
-  if (typeof window.closeModeSheet === "function") window.closeModeSheet();
-  addMessage("assistant", `مدل فعال تغییر کرد به: ${label || currentModel}`, false);
-};
-
-window.closeModeSheet = function () {
-  const sheet = document.getElementById("mode-sheet");
-  if (sheet) sheet.classList.add("hidden");
-};
-
-window.openModeSheet = function () {
-  const sheet = document.getElementById("mode-sheet");
-  if (sheet) sheet.classList.remove("hidden");
-};
-
-window.renderHistoryList = function (query = "") {
-  const listEl = document.getElementById("history-list");
-  if (!listEl) return;
-  const q = String(query || "").trim().toLowerCase();
-  listEl.innerHTML = "";
-  const items = chatHistory.filter((m) =>
-    !q || String(m.text || "").toLowerCase().includes(q)
-  );
-  if (!items.length) {
-    listEl.textContent = "موردی یافت نشد.";
-    return;
-  }
-  items.slice().reverse().forEach((m) => {
-    const row = document.createElement("div");
-    row.style.padding = "8px";
-    row.style.borderBottom = "1px solid rgba(255,255,255,0.1)";
-    row.style.fontSize = "12px";
-    row.textContent = `${m.role === "user" ? "شما" : "Dana"}: ${(m.text || "").slice(0, 80)}`;
-    listEl.appendChild(row);
-  });
-};
-
-// بازیابی تاریخچه و اتصال کلید Enter در ورودی چت
-window.addEventListener("DOMContentLoaded", () => {
-  try {
-    chatHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || "[]");
-  } catch {
-    chatHistory = [];
-  }
-
-  chatHistory.forEach((item) => {
-    if (item.type === "image" && item.imageUrl) {
-      addImageMessage(item.imageUrl, item.text, false);
-    } else if (item.text) {
-      addMessage(item.role || "assistant", item.text, false);
-    }
-  });
-
-  const input = getChatInput();
-  if (input) {
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
+  document.addEventListener("DOMContentLoaded", () => {
+    injectAmbientStyles();
+    document.querySelectorAll("button").forEach((b) => {
+      if ((b.textContent || "").includes("ساخت تصویر") && !b.getAttribute("onclick")) {
+        b.addEventListener("click", () => window.generateImage());
       }
     });
-  }
-});
+    try { window.lucide?.createIcons(); } catch {}
+    applyOwnerUI();
+    syncSettings();
+    if ($("mode-label")) $("mode-label").textContent = state.mode;
+    if ($("private-label")) $("private-label").textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
+    updateQuota("", state.adminToken ? "1" : "0");
+    renderSavedHistoryOnLoad();
+    window.switchTab("chat");
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").then((r) => { swRegistration = r; }).catch(() => {});
+    }
+  });
+})();
