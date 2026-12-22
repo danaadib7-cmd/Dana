@@ -1,6 +1,6 @@
 // تنظیمات اصلی برنامه Dana AI
 // اگر آدرس Cloudflare Worker خودت چیز دیگری است، فقط این خط را عوض کن
-const DEFAULT_WORKER_URL = "https://dana-ai-worker.danaadib7.workers.dev";
+const DEFAULT_WORKER_URL = "https://dana-ai.dlrba.workers.dev";
 const STORAGE_KEYS = {
   workerUrl: "dana_worker_url",
   adminToken: "dana_admin_token",
