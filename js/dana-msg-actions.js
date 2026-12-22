@@ -46,8 +46,8 @@
         display: none;
         flex-direction: column;
         gap: 4px;
-        min-width: 210px;
-        z-index: 99999;
+        min-width: 220px;
+        z-index: 100000;
         box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
       }
       .dana-more-menu.open { display: flex; }
@@ -122,11 +122,13 @@
     if (!(messageEl instanceof HTMLElement)) return;
     if (messageEl.dataset.danaActionsAttached === "1") return;
     if (messageEl.closest("header, nav, #mode-sheet, #history-drawer, #msg-menu, #danaCanvasModal, form")) return;
+    if (messageEl.querySelector(".dana-dots")) return;
 
     const rawText = (messageEl.dataset.rawText || messageEl.innerText || "").trim();
     if (rawText.length < 2) return;
 
     injectStyles();
+    messageEl.querySelectorAll(".dana-msg-actions").forEach((el) => el.remove());
     messageEl.dataset.danaActionsAttached = "1";
 
     const bar = document.createElement("div");
@@ -234,7 +236,8 @@
     menu.append(dlBtn, savedListBtn, delOneBtn, clearAllBtn);
     document.body.appendChild(menu);
 
-    moreBtn.onclick = (e) => {
+    const toggleMenu = (e) => {
+      e.preventDefault();
       e.stopPropagation();
       const wasOpen = menu.classList.contains("open");
       closeAllMenus();
@@ -247,6 +250,9 @@
         menu.classList.add("open");
       }
     };
+
+    moreBtn.addEventListener("click", toggleMenu);
+    moreBtn.addEventListener("touchend", toggleMenu, { passive: false });
 
     bar.append(copyBtn, shareBtn, saveBtn, publishBtn, moreBtn);
     messageEl.appendChild(bar);
