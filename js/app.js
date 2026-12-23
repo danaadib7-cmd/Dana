@@ -437,7 +437,29 @@
 
   window.applySwUpdate = () => swRegistration?.waiting?.postMessage({ type: "SKIP_WAITING" });
 
+  function runSelfHeal() {
+    try {
+      const savedUrl = (getLS(STORAGE.workerUrl) || "").trim();
+      if (!savedUrl || !savedUrl.startsWith("https://")) {
+        state.workerUrl = DEFAULT_WORKER_URL;
+        setLS(STORAGE.workerUrl, DEFAULT_WORKER_URL);
+      }
+      const rawHistory = getLS(STORAGE.history);
+      if (rawHistory) {
+        const parsed = JSON.parse(rawHistory);
+        if (!Array.isArray(parsed)) {
+          setLS(STORAGE.history, "[]");
+          state.history = [];
+        }
+      }
+    } catch {
+      setLS(STORAGE.history, "[]");
+      state.history = [];
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    runSelfHeal();
     injectAmbientStyles();
     document.querySelectorAll("button").forEach((b) => {
       if ((b.textContent || "").includes("ساخت تصویر") && !b.getAttribute("onclick")) {
@@ -452,8 +474,31 @@
     updateQuota("", state.adminToken ? "1" : "0");
     renderSavedHistoryOnLoad();
     window.switchTab("chat");
+
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").then((r) => { swRegistration = r; }).catch(() => {});
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        showToast("نسخه جدید اعمال شد، در حال رفرش...");
+        window.location.reload();
+      });
+
+      navigator.serviceWorker.register("./sw.js").then((reg) => {
+        swRegistration = reg;
+        reg.update().catch(() => {});
+        if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        reg.addEventListener("updatefound", () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener("statechange", () => {
+            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              newWorker.postMessage({ type: "SKIP_WAITING" });
+            }
+          });
+        });
+        setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
+      }).catch(() => {});
     }
   });
 })();
