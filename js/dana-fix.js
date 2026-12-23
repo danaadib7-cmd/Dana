@@ -249,3 +249,35 @@
     refresh: runAll
   });
 })();
+(() => {
+  if (window.__danaUiBridgeV78) return;
+  window.__danaUiBridgeV78 = true;
+
+  function repairChromeUi() {
+    document.querySelectorAll(".dana-dots, [class*=\"dots\"]").forEach((dots) => {
+      dots.classList.add("dana-dots");
+      if (!dots.dataset.state) dots.dataset.state = "idle";
+      if (dots.children.length < 3) {
+        dots.innerHTML = "<span></span><span></span><span></span>";
+      }
+    });
+
+    const sendBtn = document.getElementById("send-btn");
+    if (sendBtn && !sendBtn.dataset.danaBusyLock) {
+      sendBtn.disabled = false;
+      sendBtn.style.background = "#06b6d4";
+      sendBtn.style.color = "#04131a";
+      sendBtn.style.fontWeight = "700";
+      sendBtn.style.opacity = "1";
+      sendBtn.style.pointerEvents = "auto";
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", repairChromeUi, { once: true });
+  } else {
+    repairChromeUi();
+  }
+  setTimeout(repairChromeUi, 300);
+  setInterval(repairChromeUi, 2000);
+})();
