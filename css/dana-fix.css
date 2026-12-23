@@ -1,4 +1,4 @@
-/* Dana UI Fix v7.3 - Isolated Styles */
+/* Dana UI Fix v7.5 - Full Isolated Styles */
 .dana-dots {
   display: inline-flex;
   gap: 6px;
@@ -21,7 +21,6 @@
 .dana-dots span:nth-child(2), .dana-dots .dot:nth-child(2) { background: #3b82f6; }
 .dana-dots span:nth-child(3), .dana-dots .dot:nth-child(3) { background: #a855f7; }
 
-/* 6 states */
 .dana-dots[data-state="idle"] span { opacity: 0.45; transform: scale(0.95); }
 .dana-dots[data-state="connecting"] span { animation: danaConnect 1.2s infinite ease-in-out; }
 .dana-dots[data-state="thinking"] span { animation: danaThink 0.9s infinite ease-in-out; }
@@ -50,7 +49,6 @@
   75% { transform: translateX(3px); }
 }
 
-/* Scroll-to-bottom button */
 #dana-scroll-down-btn {
   position: fixed;
   left: 16px;
@@ -70,7 +68,6 @@
 }
 #dana-scroll-down-btn.is-visible { display: flex; }
 
-/* Message action bars */
 .dana-msg-actions {
   display: inline-flex;
   gap: 6px;
@@ -81,20 +78,24 @@
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.92);
   color: #f8fafc;
   font-size: 12px;
   cursor: pointer;
 }
 
-/* Contrast fix for send button without breaking layout */
 #send-btn,
 button[onclick*="sendMessage"] {
   opacity: 1 !important;
   pointer-events: auto !important;
 }
 
-/* Hide exact quick action chips only if requested */
 [data-dana-hidden-action="1"] {
   display: none !important;
+  visibility: hidden !important;
+}
+
+.dana-fab-safe {
+  margin-bottom: 12px !important;
+  z-index: 30 !important;
 }
