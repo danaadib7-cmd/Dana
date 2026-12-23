@@ -47,6 +47,9 @@
     const st = document.createElement("style");
     st.id = "dana-ambient-style";
     st.textContent = `
+      /* مخفی کردن دکمه‌های قدیمی ایجاد تصویر و اپ بسازید از روی صفحه */
+      #quick-chips { display: none !important; }
+
       header button, header a, nav button, nav a, #mode-btn, #private-btn {
         color: #f8fafc !important;
         opacity: 1 !important;
@@ -59,18 +62,87 @@
         border-radius: 9999px !important;
         opacity: 1 !important;
       }
-      .dana-dots { display:inline-flex; align-items:center; gap:6px; padding:4px 2px; }
+
+      /* کادر سوال کاربر به رنگ یاسی */
+      .dana-user-bubble, [data-role="user"] {
+        background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.16)) !important;
+        border-color: rgba(196, 181, 253, 0.45) !important;
+        color: #f5f3ff !important;
+      }
+
+      /* سه‌نقطه مواج و چرخان بدون تغییر رنگ */
+      .dana-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 4px;
+        animation: danaGroupOrbit 2.4s infinite ease-in-out;
+        transform-origin: center center;
+      }
       .dana-dots span {
-        width:9px; height:9px; border-radius:9999px;
-        animation: danaSpinBounce 1.1s infinite ease-in-out;
+        width: 9px;
+        height: 9px;
+        border-radius: 9999px;
+        animation: danaWave 1.2s infinite ease-in-out;
       }
-      .dana-dots span:nth-child(1) { background:#34d399; animation-delay:0s; }
-      .dana-dots span:nth-child(2) { background:#38bdf8; animation-delay:.18s; }
-      .dana-dots span:nth-child(3) { background:#a78bfa; animation-delay:.36s; }
-      @keyframes danaSpinBounce {
-        0%, 80%, 100% { transform:translateY(0) scale(.82) rotate(0deg); opacity:.55; }
-        40% { transform:translateY(-6px) scale(1.18) rotate(180deg); opacity:1; }
+      .dana-dots span:nth-child(1) { background: #34d399; animation-delay: 0s; }
+      .dana-dots span:nth-child(2) { background: #38bdf8; animation-delay: 0.18s; }
+      .dana-dots span:nth-child(3) { background: #a78bfa; animation-delay: 0.36s; }
+      @keyframes danaWave {
+        0%, 100% { transform: translateY(0) scale(0.9); opacity: 0.7; }
+        50% { transform: translateY(-7px) scale(1.15); opacity: 1; }
       }
+      @keyframes danaGroupOrbit {
+        0%, 40% { transform: rotate(0deg); }
+        65%, 85% { transform: rotate(360deg); }
+        100% { transform: rotate(360deg); }
+      }
+
+      /* برچسب Dana ai روی گوشه تصویر به‌جای pollinations.ai */
+      .dana-img-wrap {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .dana-img-watermark {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        border: 1px solid rgba(196, 181, 253, 0.5);
+        padding: 3px 10px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        pointer-events: none;
+        backdrop-filter: blur(4px);
+      }
+
+      /* دکمه شناور اسکرول به پایین */
+      #dana-scroll-down {
+        position: fixed;
+        left: 16px;
+        bottom: 84px;
+        width: 40px;
+        height: 40px;
+        border-radius: 9999px;
+        background: rgba(15, 23, 42, 0.92);
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        z-index: 99970;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+      }
+      #dana-scroll-down.show { display: flex; }
+
       .dana-toast {
         position: fixed;
         bottom: 88px;
@@ -87,6 +159,24 @@
       }
     `;
     document.head.appendChild(st);
+  }
+
+  function initScrollDownButton() {
+    if ($("dana-scroll-down")) return;
+    const btn = document.createElement("button");
+    btn.id = "dana-scroll-down";
+    btn.type = "button";
+    btn.title = "رفتن به پایین چت";
+    btn.textContent = "↓";
+    btn.onclick = () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    document.body.appendChild(btn);
+
+    const toggle = () => {
+      const dist = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      btn.classList.toggle("show", dist > 220);
+    };
+    window.addEventListener("scroll", toggle, { passive: true });
+    setTimeout(toggle, 400);
   }
 
   function showToast(msg) {
@@ -134,7 +224,7 @@
     const d = document.createElement("div");
     d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " +
       (role === "user"
-        ? "bg-emerald-500/10 border-emerald-400/25 mr-8"
+        ? "dana-user-bubble mr-8"
         : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]");
     d.dataset.role = role;
     d.dataset.rawText = String(text || "");
@@ -143,7 +233,7 @@
       d.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
     } else {
       d.textContent = text;
-      if (role === "assistant" && attachActions && typeof window.DanaAttachMessageActions === "function") {
+      if (attachActions && typeof window.DanaAttachMessageActions === "function") {
         window.DanaAttachMessageActions(d);
       }
     }
@@ -159,7 +249,7 @@
     box.innerHTML = "";
     state.history.slice(-20).forEach((item) => {
       if (!item || !item.role || !item.text) return;
-      appendMsg(item.role, item.text, false, item.role === "assistant");
+      appendMsg(item.role, item.text, false, true);
     });
   }
 
@@ -333,7 +423,13 @@
       img.className = "w-full rounded-2xl border border-white/15";
       img.onload = () => {
         box.innerHTML = "";
-        box.appendChild(img);
+        const wrap = document.createElement("div");
+        wrap.className = "dana-img-wrap";
+        const badge = document.createElement("span");
+        badge.className = "dana-img-watermark";
+        badge.textContent = "Dana ai";
+        wrap.append(img, badge);
+        box.appendChild(wrap);
         const a = document.createElement("a");
         a.href = url;
         a.download = "dana-banner.png";
@@ -354,7 +450,7 @@
     if ((!raw && !pendingAttachment) || state.busy) return;
     state.busy = true;
     const prompt = pendingAttachment ? `${raw}\n\n[ضمیمه: ${pendingAttachment.name}]\n${pendingAttachment.content}` : raw;
-    appendMsg("user", raw || pendingAttachment.name, false, false);
+    appendMsg("user", raw || pendingAttachment.name, false, true);
     state.history.push({ role: "user", text: prompt });
     saveHistory();
     window.clearAttachment();
@@ -377,7 +473,17 @@
       const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
       if (botEl) {
         botEl.dataset.danaActionsAttached = "";
-        botEl.innerHTML = `<div class="space-y-2"><div class="text-xs text-cyan-200/90">تصویر در حال ساخت است...</div><img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="eager" /><a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a></div>`;
+        botEl.innerHTML = `
+          <div class="space-y-2">
+            <div class="dana-img-status text-xs text-cyan-200/90">تصویر در حال ساخت است...</div>
+            <div class="dana-img-wrap">
+              <img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="eager"
+                onload="this.closest('.space-y-2')?.querySelector('.dana-img-status')?.remove();"
+              />
+              <span class="dana-img-watermark">Dana ai</span>
+            </div>
+            <a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a>
+          </div>`;
         botEl.dataset.rawText = finalImgUrl;
         window.DanaAttachMessageActions?.(botEl);
       }
@@ -410,23 +516,6 @@
           window.DanaAttachMessageActions?.(botEl);
         }
         return;
-      }
-
-      if (imagePrompt) {
-        let data = {};
-        try { data = JSON.parse(txt); } catch {}
-        const seed = Math.floor(Math.random() * 999999);
-        const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
-        const finalImgUrl = data.imageUrl || fallbackUrl;
-        if (botEl) {
-          botEl.dataset.danaActionsAttached = "";
-          botEl.innerHTML = `<div class="space-y-2"><img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="lazy" /><a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a></div>`;
-          botEl.dataset.rawText = finalImgUrl;
-          window.DanaAttachMessageActions?.(botEl);
-          state.history.push({ role: "assistant", text: finalImgUrl });
-          saveHistory();
-          return;
-        }
       }
 
       if (botEl) {
@@ -481,6 +570,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     runSelfHeal();
     injectAmbientStyles();
+    initScrollDownButton();
     document.querySelectorAll("button").forEach((b) => {
       if ((b.textContent || "").includes("ساخت تصویر") && !b.getAttribute("onclick")) {
         b.addEventListener("click", () => window.generateImage());
