@@ -602,11 +602,6 @@
       return;
     }
 
-    const hasPermission = await ensureMicrophonePermission();
-    if (!hasPermission) {
-      setVoiceButtonState(false);
-      return;
-    }
 
     try {
       const rec = new SpeechRecognitionCtor();
