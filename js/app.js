@@ -880,145 +880,129 @@
     }
   });
 })();
-(function danaPatchHeaderTypingAndLive() {
-  const STYLE_ID = 'dana-ui-hotfix-v3';
-  if (!document.getElementById(STYLE_ID)) {
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = `
-      header, .app-header, #top-bar, [data-header] {
-        position: relative;
-        z-index: 9999 !important;
-        pointer-events: auto !important;
-      }
-      header *, .app-header *, #top-bar * {
-        pointer-events: auto !important;
-      }
-      #dana-typing-dots {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 10px 14px;
-        margin: 8px 0;
-        border-radius: 14px;
-        background: rgba(15, 23, 42, 0.85);
-        border: 1px solid rgba(148, 163, 184, 0.25);
-      }
-      #dana-typing-dots span {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #38bdf8;
-        animation: danaDotPulse 1.2s infinite ease-in-out;
-      }
-      #dana-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
-      #dana-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
-      @keyframes danaDotPulse {
-        0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-        40% { transform: scale(1.15); opacity: 1; }
-      }
-      #danaLiveBtn {
-        width: 40px;
-        height: 40px;
-        border-radius: 999px;
-        border: none;
-        background: linear-gradient(135deg, #2563eb, #06b6d4);
-        color: #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        flex-shrink: 0;
-        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
-      }
-      #danaLiveBtn.is-live {
-        outline: 2px solid #38bdf8;
-        animation: danaDotPulse 1.4s infinite;
-      }
-    `;
-    document.head.appendChild(style);
+(function danaAutoHookV4() {
+  if (window.__danaAutoHookV4) return;
+  window.__danaAutoHookV4 = true;
+
+  // 1) رفع قفل کلیک هدر و ادمین + نمایش نقطه‌چین تست سریع
+  const style = document.createElement('style');
+  style.id = 'dana-v4-style';
+  style.textContent = `
+    header, .app-header, #top-bar, [data-header], nav {
+      position: relative !important;
+      z-index: 99999 !important;
+      pointer-events: auto !important;
+    }
+    #dana-typing-v4 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      margin: 10px 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      font-size: 13px;
+      z-index: 50;
+    }
+    #dana-typing-v4 .dots i {
+      display: inline-block;
+      width: 7px; height: 7px; margin: 0 2px;
+      border-radius: 50%; background: #38bdf8;
+      animation: danaV4Bounce 1.1s infinite ease-in-out;
+    }
+    #dana-typing-v4 .dots i:nth-child(2) { animation-delay: .15s; }
+    #dana-typing-v4 .dots i:nth-child(3) { animation-delay: .3s; }
+    #dana-typing-v4[data-state="translating"] .dots i { background: #a78bfa; }
+    #dana-typing-v4[data-state="streaming"] .dots i { background: #34d399; }
+    #dana-typing-v4[data-state="slow"] .dots i { background: #fbbf24; }
+    #dana-typing-v4[data-state="error"] .dots i { background: #f87171; animation: none; }
+    @keyframes danaV4Bounce {
+      0%,80%,100% { transform: translateY(0); opacity: .4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  const LABELS = {
+    connecting: 'در حال اتصال…',
+    thinking: 'در حال تفکر…',
+    translating: 'در حال ترجمه پرامپت…',
+    searching: 'در حال بررسی…',
+    streaming: 'در حال نوشتن…',
+    slow: 'کمی بیشتر از حد معمول طول کشید…',
+    error: 'پاسخ ناموفق بود'
+  };
+
+  let slowTimer = null;
+  function getBox() {
+    const host =
+      document.getElementById('messages-container') ||
+      document.querySelector('[data-messages]') ||
+      document.querySelector('main') ||
+      document.body;
+    let box = document.getElementById('dana-typing-v4');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'dana-typing-v4';
+      box.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span class="txt"></span>`;
+      host.appendChild(box);
+    }
+    return box;
   }
 
-  // تضمین باز شدن منو/ادمین حتی اگر listener قبلی از دست رفته باشد
+  function setState(state, customText) {
+    clearTimeout(slowTimer);
+    if (state === 'done' || state === 'hide') {
+      document.getElementById('dana-typing-v4')?.remove();
+      return;
+    }
+    const box = getBox();
+    box.dataset.state = state;
+    box.querySelector('.txt').textContent = customText || LABELS[state] || LABELS.thinking;
+    if (['connecting', 'thinking', 'translating', 'searching'].includes(state)) {
+      slowTimer = setTimeout(() => setState('slow'), 8000);
+    }
+  }
+
+  window.danaTyping = { setState, hide: () => setState('done') };
+
+  // 2) اتصال خودکار به درخواست‌های API بدون نیاز به تغییر توابع داخلی
+  if (typeof window.fetch === 'function' && !window.__danaFetchHooked) {
+    const origFetch = window.fetch.bind(window);
+    window.__danaFetchHooked = true;
+    window.fetch = async (...args) => {
+      const url = String(args[0]?.url || args[0] || '');
+      const isChat = /generate|chat|completions|gemini|translate|image/i.test(url);
+      if (isChat) {
+        setState(/translate|image/i.test(url) ? 'translating' : 'connecting');
+      }
+      try {
+        const res = await origFetch(...args);
+        if (isChat) setState(res.ok ? 'streaming' : 'error');
+        return res;
+      } catch (err) {
+        if (isChat) setState('error');
+        throw err;
+      } finally {
+        if (isChat) setTimeout(() => setState('done'), 900);
+      }
+    };
+  }
+
+  // 3) اطمینان از کارکرد دکمه‌های هدر و ادمین در فاز capture
   document.addEventListener('click', (e) => {
-    const target = e.target.closest('button, a, [role="button"]');
-    if (!target) return;
-    const label = (target.textContent || '').trim();
-    if (/admin|ادمین/i.test(label) && typeof window.openAdmin === 'function') {
-      window.openAdmin();
+    const btn = e.target.closest('button, a, [role="button"]');
+    if (!btn) return;
+    const t = (btn.textContent || '').trim();
+    if (/admin|ادمین/i.test(t)) {
+      if (typeof window.openAdmin === 'function') window.openAdmin();
+      else if (typeof window.toggleAdmin === 'function') window.toggleAdmin();
     }
   }, true);
+})();
 
-  // کنترل نقطه‌چین زیر پیام هنگام انتظار برای پاسخ
-  const container =
-    document.getElementById('messages-container') ||
-    document.querySelector('[data-messages]') ||
-    document.querySelector('main');
-
-  function showTypingDots() {
-    if (!container || document.getElementById('dana-typing-dots')) return;
-    const el = document.createElement('div');
-    el.id = 'dana-typing-dots';
-    el.setAttribute('aria-label', 'در حال پاسخگویی');
-    el.innerHTML = '<span></span><span></span><span></span>';
-    container.appendChild(el);
-    container.scrollTop = container.scrollHeight;
-  }
-
-  function hideTypingDots() {
-    document.getElementById('dana-typing-dots')?.remove();
-  }
-
-  window.danaTyping = { show: showTypingDots, hide: hideTypingDots };
-
-  if (container && !container._danaTypingObserved) {
-    container._danaTypingObserved = true;
-    const obs = new MutationObserver(() => {
-      const last = container.lastElementChild;
-      if (last && last.id !== 'dana-typing-dots' && last.dataset?.role === 'assistant') {
-        hideTypingDots();
-      }
-    });
-    obs.observe(container, { childList: true });
-  }
-
-  // افزودن دکمه آبی Live کنار کادر ورودی
-  const input =
-    document.querySelector('textarea') ||
-    document.querySelector('input[type="text"]');
-  const bar = input?.closest('form') || input?.parentElement;
-  if (bar && !document.getElementById('danaLiveBtn')) {
-    const liveBtn = document.createElement('button');
-    liveBtn.id = 'danaLiveBtn';
-    liveBtn.type = 'button';
-    liveBtn.title = 'گفت‌وگوی زنده / خواندن پاسخ';
-    liveBtn.innerHTML = '◉';
-    let liveActive = false;
-
-    liveBtn.addEventListener('click', () => {
-      liveActive = !liveActive;
-      liveBtn.classList.toggle('is-live', liveActive);
-      if (liveActive) {
-        const lastReply = [...document.querySelectorAll('[data-role="assistant"], .dana-md')].pop();
-        const text = (lastReply?.innerText || '').trim();
-        if (text && 'speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(text.slice(0, 500));
-          utter.lang = 'fa-IR';
-          utter.onend = () => {
-            liveActive = false;
-            liveBtn.classList.remove('is-live');
-          };
-          window.speechSynthesis.speak(utter);
-        } else if (typeof window.toggleVoiceInput === 'function') {
-          window.toggleVoiceInput();
-        }
-      } else if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    });
-
-    bar.appendChild(liveBtn);
   }
 })();
 (function danaTypingStateMachine() {
