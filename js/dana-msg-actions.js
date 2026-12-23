@@ -36,6 +36,10 @@
         line-height: 1.3;
         border: 1px solid rgba(255, 255, 255, 0.22) !important;
       }
+      .dana-icon-only {
+        padding: 5px 9px !important;
+        font-size: 13px !important;
+      }
       .dana-btn-copy { background: linear-gradient(135deg, #2563eb, #1d4ed8) !important; }
       .dana-btn-share { background: linear-gradient(135deg, #0d9488, #0f766e) !important; }
       .dana-btn-save { background: linear-gradient(135deg, #d97706, #b45309) !important; }
@@ -135,6 +139,8 @@
     const rawText = (messageEl.dataset.rawText || messageEl.innerText || "").trim();
     if (rawText.length < 2) return;
 
+    const isUser = messageEl.dataset.role === "user";
+
     injectStyles();
     messageEl.querySelectorAll(".dana-msg-actions").forEach((el) => el.remove());
     messageEl.dataset.danaActionsAttached = "1";
@@ -153,32 +159,42 @@
       setTimeout(() => (copyBtn.innerHTML = "📋 <span>کپی</span>"), 1500);
     };
 
-    const appendBtn = document.createElement("button");
-    appendBtn.type = "button";
-    appendBtn.className = "dana-act-btn dana-btn-append";
-    appendBtn.innerHTML = "➕ <span>ادامه پیام</span>";
-    appendBtn.onclick = (e) => {
-      e.stopPropagation();
-      const inp = document.getElementById("chat-input") || document.querySelector("textarea");
-      if (inp) {
-        inp.value = `ادامه بده و دقیق‌تر توضیح بده:\n${rawText.slice(0, 120)}`;
-        inp.focus();
-      }
-    };
+    if (isUser) {
+      // فقط زیر پیام کاربر: آیکن ادامه پیام و آیکن ریلود (بدون متن)
+      const appendBtn = document.createElement("button");
+      appendBtn.type = "button";
+      appendBtn.className = "dana-act-btn dana-btn-append dana-icon-only";
+      appendBtn.title = "ادامه پیام";
+      appendBtn.innerHTML = "➕";
+      appendBtn.onclick = (e) => {
+        e.stopPropagation();
+        const inp = document.getElementById("chat-input") || document.querySelector("textarea");
+        if (inp) {
+          inp.value = `${rawText} `;
+          inp.focus();
+        }
+      };
 
-    const reloadBtn = document.createElement("button");
-    reloadBtn.type = "button";
-    reloadBtn.className = "dana-act-btn dana-btn-reload";
-    reloadBtn.innerHTML = "🔄 <span>ریلود</span>";
-    reloadBtn.onclick = (e) => {
-      e.stopPropagation();
-      const inp = document.getElementById("chat-input") || document.querySelector("textarea");
-      if (inp && typeof window.sendMessage === "function") {
-        inp.value = `این پاسخ را دوباره، بهتر و کامل‌تر بازنویسی کن:\n${rawText.slice(0, 220)}`;
-        window.sendMessage();
-      }
-    };
+      const reloadBtn = document.createElement("button");
+      reloadBtn.type = "button";
+      reloadBtn.className = "dana-act-btn dana-btn-reload dana-icon-only";
+      reloadBtn.title = "ارسال مجدد (ریلود)";
+      reloadBtn.innerHTML = "🔄";
+      reloadBtn.onclick = (e) => {
+        e.stopPropagation();
+        const inp = document.getElementById("chat-input") || document.querySelector("textarea");
+        if (inp && typeof window.sendMessage === "function") {
+          inp.value = rawText;
+          window.sendMessage();
+        }
+      };
 
+      bar.append(copyBtn, appendBtn, reloadBtn);
+      messageEl.appendChild(bar);
+      return;
+    }
+
+    // زیر پاسخ هوش مصنوعی: بدون دکمه‌های ادامه پیام و ریلود
     const fixBtn = document.createElement("button");
     fixBtn.type = "button";
     fixBtn.className = "dana-act-btn dana-btn-fix";
@@ -312,7 +328,7 @@
     moreBtn.addEventListener("click", toggleMenu);
     moreBtn.addEventListener("touchend", toggleMenu, { passive: false });
 
-    bar.append(copyBtn, appendBtn, reloadBtn, fixBtn, shareBtn, saveBtn, publishBtn, moreBtn);
+    bar.append(copyBtn, fixBtn, shareBtn, saveBtn, publishBtn, moreBtn);
     messageEl.appendChild(bar);
   }
 
