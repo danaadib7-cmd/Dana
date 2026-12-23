@@ -880,3 +880,299 @@
     }
   });
 })();
+(function danaPatchHeaderTypingAndLive() {
+  const STYLE_ID = 'dana-ui-hotfix-v3';
+  if (!document.getElementById(STYLE_ID)) {
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      header, .app-header, #top-bar, [data-header] {
+        position: relative;
+        z-index: 9999 !important;
+        pointer-events: auto !important;
+      }
+      header *, .app-header *, #top-bar * {
+        pointer-events: auto !important;
+      }
+      #dana-typing-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 14px;
+        margin: 8px 0;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+      }
+      #dana-typing-dots span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #38bdf8;
+        animation: danaDotPulse 1.2s infinite ease-in-out;
+      }
+      #dana-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+      #dana-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes danaDotPulse {
+        0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+        40% { transform: scale(1.15); opacity: 1; }
+      }
+      #danaLiveBtn {
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #2563eb, #06b6d4);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+      }
+      #danaLiveBtn.is-live {
+        outline: 2px solid #38bdf8;
+        animation: danaDotPulse 1.4s infinite;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // تضمین باز شدن منو/ادمین حتی اگر listener قبلی از دست رفته باشد
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('button, a, [role="button"]');
+    if (!target) return;
+    const label = (target.textContent || '').trim();
+    if (/admin|ادمین/i.test(label) && typeof window.openAdmin === 'function') {
+      window.openAdmin();
+    }
+  }, true);
+
+  // کنترل نقطه‌چین زیر پیام هنگام انتظار برای پاسخ
+  const container =
+    document.getElementById('messages-container') ||
+    document.querySelector('[data-messages]') ||
+    document.querySelector('main');
+
+  function showTypingDots() {
+    if (!container || document.getElementById('dana-typing-dots')) return;
+    const el = document.createElement('div');
+    el.id = 'dana-typing-dots';
+    el.setAttribute('aria-label', 'در حال پاسخگویی');
+    el.innerHTML = '<span></span><span></span><span></span>';
+    container.appendChild(el);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function hideTypingDots() {
+    document.getElementById('dana-typing-dots')?.remove();
+  }
+
+  window.danaTyping = { show: showTypingDots, hide: hideTypingDots };
+
+  if (container && !container._danaTypingObserved) {
+    container._danaTypingObserved = true;
+    const obs = new MutationObserver(() => {
+      const last = container.lastElementChild;
+      if (last && last.id !== 'dana-typing-dots' && last.dataset?.role === 'assistant') {
+        hideTypingDots();
+      }
+    });
+    obs.observe(container, { childList: true });
+  }
+
+  // افزودن دکمه آبی Live کنار کادر ورودی
+  const input =
+    document.querySelector('textarea') ||
+    document.querySelector('input[type="text"]');
+  const bar = input?.closest('form') || input?.parentElement;
+  if (bar && !document.getElementById('danaLiveBtn')) {
+    const liveBtn = document.createElement('button');
+    liveBtn.id = 'danaLiveBtn';
+    liveBtn.type = 'button';
+    liveBtn.title = 'گفت‌وگوی زنده / خواندن پاسخ';
+    liveBtn.innerHTML = '◉';
+    let liveActive = false;
+
+    liveBtn.addEventListener('click', () => {
+      liveActive = !liveActive;
+      liveBtn.classList.toggle('is-live', liveActive);
+      if (liveActive) {
+        const lastReply = [...document.querySelectorAll('[data-role="assistant"], .dana-md')].pop();
+        const text = (lastReply?.innerText || '').trim();
+        if (text && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text.slice(0, 500));
+          utter.lang = 'fa-IR';
+          utter.onend = () => {
+            liveActive = false;
+            liveBtn.classList.remove('is-live');
+          };
+          window.speechSynthesis.speak(utter);
+        } else if (typeof window.toggleVoiceInput === 'function') {
+          window.toggleVoiceInput();
+        }
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    bar.appendChild(liveBtn);
+  }
+})();
+(function danaTypingStateMachine() {
+  const STYLE_ID = 'dana-typing-states-v1';
+  if (!document.getElementById(STYLE_ID)) {
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      #dana-typing-box {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        margin: 8px 0;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        color: #e2e8f0;
+        font-size: 13px;
+        max-width: 92%;
+      }
+      #dana-typing-box .dana-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      #dana-typing-box .dana-dots i {
+        display: block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #38bdf8;
+        animation: danaWave 1.2s infinite ease-in-out;
+      }
+      #dana-typing-box .dana-dots i:nth-child(2) { animation-delay: 0.18s; }
+      #dana-typing-box .dana-dots i:nth-child(3) { animation-delay: 0.36s; }
+
+      #dana-typing-box[data-state="translating"] .dana-dots i,
+      #dana-typing-box[data-state="searching"] .dana-dots i { background: #a78bfa; }
+      #dana-typing-box[data-state="streaming"] { padding: 6px 10px; opacity: 0.88; }
+      #dana-typing-box[data-state="streaming"] .dana-dots i { width: 5px; height: 5px; background: #34d399; }
+      #dana-typing-box[data-state="slow"] { border-color: rgba(251, 191, 36, 0.5); }
+      #dana-typing-box[data-state="slow"] .dana-dots i { background: #fbbf24; animation-duration: 1.9s; }
+      #dana-typing-box[data-state="error"] { border-color: rgba(248, 113, 113, 0.6); }
+      #dana-typing-box[data-state="error"] .dana-dots i { animation: none; background: #f87171; }
+
+      #dana-typing-retry {
+        border: none;
+        border-radius: 10px;
+        padding: 4px 10px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      @keyframes danaWave {
+        0%, 80%, 100% { transform: translateY(0) scale(0.75); opacity: 0.45; }
+        40% { transform: translateY(-4px) scale(1.15); opacity: 1; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  const LABELS = {
+    connecting: 'در حال اتصال…',
+    thinking: 'در حال تفکر…',
+    translating: 'در حال ترجمه پرامپت…',
+    searching: 'در حال بررسی…',
+    streaming: 'در حال نوشتن…',
+    slow: 'کمی بیشتر از حد معمول طول کشید…',
+    error: 'پاسخ ناموفق بود'
+  };
+
+  let slowTimer = null;
+  let onRetryCallback = null;
+
+  function getContainer() {
+    return (
+      document.getElementById('messages-container') ||
+      document.querySelector('[data-messages]') ||
+      document.querySelector('main')
+    );
+  }
+
+  function ensureBox() {
+    const container = getContainer();
+    if (!container) return null;
+    let box = document.getElementById('dana-typing-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'dana-typing-box';
+      box.innerHTML = `
+        <span class="dana-dots"><i></i><i></i><i></i></span>
+        <span class="dana-label"></span>
+        <button id="dana-typing-retry" type="button" style="display:none;">تلاش مجدد</button>
+      `;
+      box.querySelector('#dana-typing-retry').addEventListener('click', () => {
+        if (typeof onRetryCallback === 'function') onRetryCallback();
+      });
+      container.appendChild(box);
+    }
+    if (container.lastElementChild !== box) {
+      container.appendChild(box);
+    }
+    container.scrollTop = container.scrollHeight;
+    return box;
+  }
+
+  function clearTimers() {
+    if (slowTimer) {
+      clearTimeout(slowTimer);
+      slowTimer = null;
+    }
+  }
+
+  function setState(state, opts = {}) {
+    if (state === 'done' || state === 'hide') {
+      hide();
+      return;
+    }
+    const box = ensureBox();
+    if (!box) return;
+
+    clearTimers();
+    box.dataset.state = state;
+
+    const labelEl = box.querySelector('.dana-label');
+    const retryBtn = box.querySelector('#dana-typing-retry');
+    labelEl.textContent = opts.label || LABELS[state] || LABELS.thinking;
+
+    if (typeof opts.onRetry === 'function') {
+      onRetryCallback = opts.onRetry;
+    }
+    const showRetry = state === 'error' && typeof onRetryCallback === 'function';
+    retryBtn.style.display = showRetry ? 'inline-block' : 'none';
+
+    if (state === 'connecting' || state === 'thinking' || state === 'searching' || state === 'translating') {
+      slowTimer = setTimeout(() => {
+        if (document.getElementById('dana-typing-box')) {
+          setState('slow', { label: opts.slowLabel || LABELS.slow });
+        }
+      }, opts.slowAfterMs || 8000);
+    }
+  }
+
+  function hide() {
+    clearTimers();
+    document.getElementById('dana-typing-box')?.remove();
+  }
+
+  window.danaTyping = {
+    show: (opts) => setState('thinking', opts),
+    setState,
+    hide
+  };
+})();
