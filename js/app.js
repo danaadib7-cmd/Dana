@@ -275,7 +275,7 @@
   window.quickAction = (kind) => {
     const inp = $("chat-input");
     if (!inp) return;
-    inp.value = kind === "image" ? "یک پرامپت تصویر بنویس: " : "یک اپ تک‌فایله HTML/CSS/JS بساز: ";
+    inp.value = kind === "image" ? "تصویر بساز: " : "یک اپ تک‌فایله HTML/CSS/JS بساز: ";
     inp.focus();
   };
 
@@ -371,10 +371,27 @@
     const imagePrompt = !pendingAttachment ? parseImageIntent(raw) : null;
     const endpoint = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, "");
 
+    if (imagePrompt) {
+      clearTimeout(timeoutId);
+      const seed = Math.floor(Math.random() * 999999);
+      const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+      if (botEl) {
+        botEl.dataset.danaActionsAttached = "";
+        botEl.innerHTML = `<div class="space-y-2"><div class="text-xs text-cyan-200/90">تصویر در حال ساخت است...</div><img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="eager" /><a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a></div>`;
+        botEl.dataset.rawText = finalImgUrl;
+        window.DanaAttachMessageActions?.(botEl);
+      }
+      state.history.push({ role: "assistant", text: finalImgUrl });
+      saveHistory();
+      state.busy = false;
+      abortController = null;
+      $("stop-btn")?.classList.add("hidden");
+      $("send-btn")?.classList.remove("hidden");
+      return;
+    }
+
     try {
-      const payload = imagePrompt
-        ? { action: "image", prompt: imagePrompt }
-        : { prompt, provider: state.provider, model: state.model, mode: state.mode, stream: false, lang: "fa" };
+      const payload = { prompt, provider: state.provider, model: state.model, mode: state.mode, stream: false, lang: "fa" };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -398,12 +415,15 @@
       if (imagePrompt) {
         let data = {};
         try { data = JSON.parse(txt); } catch {}
-        if (data.imageUrl && botEl) {
+        const seed = Math.floor(Math.random() * 999999);
+        const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+        const finalImgUrl = data.imageUrl || fallbackUrl;
+        if (botEl) {
           botEl.dataset.danaActionsAttached = "";
-          botEl.innerHTML = `<img src="${data.imageUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" />`;
-          botEl.dataset.rawText = data.imageUrl;
+          botEl.innerHTML = `<div class="space-y-2"><img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="lazy" /><a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a></div>`;
+          botEl.dataset.rawText = finalImgUrl;
           window.DanaAttachMessageActions?.(botEl);
-          state.history.push({ role: "assistant", text: data.imageUrl });
+          state.history.push({ role: "assistant", text: finalImgUrl });
           saveHistory();
           return;
         }
