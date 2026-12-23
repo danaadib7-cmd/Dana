@@ -18,6 +18,11 @@
         position: relative;
         z-index: 20;
       }
+      .assistant-message, .ai-message, [data-role='assistant'], [data-role='user'] {
+        -webkit-user-select: text !important;
+        user-select: text !important;
+        -webkit-touch-callout: default !important;
+      }
       .dana-act-btn {
         display: inline-flex;
         align-items: center;
@@ -35,6 +40,9 @@
       .dana-btn-share { background: linear-gradient(135deg, #0d9488, #0f766e) !important; }
       .dana-btn-save { background: linear-gradient(135deg, #d97706, #b45309) !important; }
       .dana-btn-publish { background: linear-gradient(135deg, #7c3aed, #6d28d9) !important; }
+      .dana-btn-reload { background: linear-gradient(135deg, #0284c7, #0369a1) !important; }
+      .dana-btn-append { background: linear-gradient(135deg, #16a34a, #15803d) !important; }
+      .dana-btn-fix { background: linear-gradient(135deg, #e11d48, #be123c) !important; }
       .dana-btn-more { background: linear-gradient(135deg, #334155, #1e293b) !important; }
 
       .dana-more-menu {
@@ -145,6 +153,45 @@
       setTimeout(() => (copyBtn.innerHTML = "📋 <span>کپی</span>"), 1500);
     };
 
+    const appendBtn = document.createElement("button");
+    appendBtn.type = "button";
+    appendBtn.className = "dana-act-btn dana-btn-append";
+    appendBtn.innerHTML = "➕ <span>ادامه پیام</span>";
+    appendBtn.onclick = (e) => {
+      e.stopPropagation();
+      const inp = document.getElementById("chat-input") || document.querySelector("textarea");
+      if (inp) {
+        inp.value = `ادامه بده و دقیق‌تر توضیح بده:\n${rawText.slice(0, 120)}`;
+        inp.focus();
+      }
+    };
+
+    const reloadBtn = document.createElement("button");
+    reloadBtn.type = "button";
+    reloadBtn.className = "dana-act-btn dana-btn-reload";
+    reloadBtn.innerHTML = "🔄 <span>ریلود</span>";
+    reloadBtn.onclick = (e) => {
+      e.stopPropagation();
+      const inp = document.getElementById("chat-input") || document.querySelector("textarea");
+      if (inp && typeof window.sendMessage === "function") {
+        inp.value = `این پاسخ را دوباره، بهتر و کامل‌تر بازنویسی کن:\n${rawText.slice(0, 220)}`;
+        window.sendMessage();
+      }
+    };
+
+    const fixBtn = document.createElement("button");
+    fixBtn.type = "button";
+    fixBtn.className = "dana-act-btn dana-btn-fix";
+    fixBtn.innerHTML = "🛠️ <span>رفع معایب</span>";
+    fixBtn.onclick = (e) => {
+      e.stopPropagation();
+      const inp = document.getElementById("chat-input") || document.querySelector("textarea");
+      if (inp && typeof window.sendMessage === "function") {
+        inp.value = `متن یا کد زیر را بررسی و مقایسه کن، تمام معایب و خطاها را خودکار برطرف کن و نسخه نهاییِ بی‌نقص را تحویل بده:\n\n${rawText}`;
+        window.sendMessage();
+      }
+    };
+
     const shareBtn = document.createElement("button");
     shareBtn.type = "button";
     shareBtn.className = "dana-act-btn dana-btn-share";
@@ -203,6 +250,17 @@
       closeAllMenus();
     };
 
+    const refreshAppBtn = document.createElement("button");
+    refreshAppBtn.type = "button";
+    refreshAppBtn.textContent = "🔁 رفرش و بروزرسانی برنامه";
+    refreshAppBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (window.caches && caches.keys) {
+        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+      }
+      location.reload();
+    };
+
     const savedListBtn = document.createElement("button");
     savedListBtn.type = "button";
     savedListBtn.textContent = "🗂️ تعداد ذخیره‌شده‌ها";
@@ -233,7 +291,7 @@
       clearAllHistory();
     };
 
-    menu.append(dlBtn, savedListBtn, delOneBtn, clearAllBtn);
+    menu.append(dlBtn, refreshAppBtn, savedListBtn, delOneBtn, clearAllBtn);
     document.body.appendChild(menu);
 
     const toggleMenu = (e) => {
@@ -254,13 +312,13 @@
     moreBtn.addEventListener("click", toggleMenu);
     moreBtn.addEventListener("touchend", toggleMenu, { passive: false });
 
-    bar.append(copyBtn, shareBtn, saveBtn, publishBtn, moreBtn);
+    bar.append(copyBtn, appendBtn, reloadBtn, fixBtn, shareBtn, saveBtn, publishBtn, moreBtn);
     messageEl.appendChild(bar);
   }
 
   function scanMessages() {
     const candidates = document.querySelectorAll(
-      ".assistant-message, .ai-message, [data-role='assistant']"
+      ".assistant-message, .ai-message, [data-role='assistant'], [data-role='user']"
     );
     candidates.forEach((el) => attachActions(el));
   }
