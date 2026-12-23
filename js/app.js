@@ -602,12 +602,11 @@
       return;
     }
 
-
     try {
       const rec = new SpeechRecognitionCtor();
       recognition = rec;
       rec.lang = "fa-IR";
-      rec.interimResults = true;
+      rec.interimResults = false;
       rec.maxAlternatives = 1;
       rec.continuous = false;
 
@@ -639,6 +638,9 @@
         const code = ev?.error || "unknown";
         setVoiceButtonState(false);
         recognition = null;
+        if (code === "aborted") {
+          return;
+        }
         if (code === "not-allowed" || code === "service-not-allowed") {
           showToast("اجازه میکروفون داده نشد. مجوز سایت/اپ را فعال کنید.");
         } else if (code === "audio-capture") {
