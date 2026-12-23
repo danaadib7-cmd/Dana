@@ -18,6 +18,7 @@
   let brandTapCount = 0;
   let brandTapTimer = null;
   let recognition = null;
+  let isRecordingVoice = false;
   let swRegistration = null;
 
   const state = {
@@ -543,124 +544,126 @@
     state.activeTab = tab;
     ["chat", "terminal", "image", "music", "settings"].forEach((t) => {
       const sec = $("tab-" + t);
-      if (!sec) return;
-      const on = t === tab;
-      sec.classList.toggle("hidden", !on);
-      sec.style.display = on ? (t === "chat" ? "flex" : "block") : "none";
-    });
-    const comp = $("composer");
-    if (comp) comp.style.display = tab === "chat" ? "block" : "none";
-    if (tab === "settings") syncSettings();
-  };
+  function setVoiceButtonState(recording) {
+    isRecordingVoice = Boolean(recording);
+    const btn = document.querySelector('button[onclick*="toggleVoiceInput"]');
+    if (!btn) return;
+    btn.classList.toggle("ring-2", isRecordingVoice);
+    btn.classList.toggle("ring-rose-400", isRecordingVoice);
+    btn.classList.toggle("text-rose-300", isRecordingVoice);
+    btn.setAttribute("title", isRecordingVoice ? "توقف ضبط صدا" : "تایپ صوتی");
+  }
 
-  window.handleBrandTap = () => {
-    brandTapCount += 1;
-    clearTimeout(brandTapTimer);
-    brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1400);
-    if (brandTapCount >= 3) {
-      brandTapCount = 0;
-      state.isOwner = true;
-      setLS(STORAGE.isOwner, "1");
-      applyOwnerUI();
-      window.switchTab("settings");
+  async function ensureMicrophonePermission() {
+    if (!window.isSecureContext) {
+      showToast("میکروفون فقط در اتصال امن HTTPS کار می‌کند.");
+      return false;
     }
-  };
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      return true;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true }
+      });
+      stream.getTracks().forEach((track) => {
+        try { track.stop(); } catch {}
+      });
+      return true;
+    } catch (err) {
+      const code = err?.name || "";
+      if (code === "NotAllowedError" || code === "PermissionDeniedError") {
+        showToast("دسترسی میکروفون رد شد. از تنظیمات مرورگر یا برنامه اجازه دهید.");
+      } else if (code === "NotFoundError") {
+        showToast("میکروفونی روی دستگاه پیدا نشد.");
+      } else {
+        showToast("خطا در دسترسی به میکروفون: " + (err?.message || code || "نامشخص"));
+      }
+      return false;
+    }
+  }
 
-  window.saveOwnerSettings = () => {
-    state.workerUrl = ($("worker-url")?.value || DEFAULT_WORKER_URL).trim().replace(/\/+$/, "");
-    state.adminToken = ($("admin-token")?.value || "").trim();
-    const pin = ($("owner-pin")?.value || "").trim();
-    if (pin) state.ownerPin = pin;
-    setLS(STORAGE.workerUrl, state.workerUrl);
-    setLS(STORAGE.adminToken, state.adminToken);
-    setLS(STORAGE.ownerPin, state.ownerPin);
-    state.isOwner = true;
-    setLS(STORAGE.isOwner, "1");
-    applyOwnerUI();
-    updateQuota("", state.adminToken ? "1" : "0");
-    showToast("تنظیمات ذخیره شد.");
-  };
+  window.toggleVoiceInput = async () => {
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      showToast("تشخیص صدا در این محیط پشتیبانی نمی‌شود؛ در کروم یا وب‌ویو به‌روز امتحان کنید.");
+      return;
+    }
 
-  window.logoutOwner = () => {
-    state.isOwner = false;
-    setLS(STORAGE.isOwner, "0");
-    applyOwnerUI();
-    window.switchTab("chat");
-  };
+    if (isRecordingVoice && recognition) {
+      try { recognition.stop(); } catch {}
+      recognition = null;
+      setVoiceButtonState(false);
+      showToast("ضبط صوتی متوقف شد.");
+      return;
+    }
 
-  window.togglePrivateMode = () => {
-    state.privateMode = !state.privateMode;
-    setLS(STORAGE.privateMode, state.privateMode ? "1" : "0");
-    if ($("private-label")) $("private-label").textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
-    showToast(state.privateMode ? "حالت خصوصی فعال شد" : "حالت خصوصی غیرفعال شد");
-  };
+    const hasPermission = await ensureMicrophonePermission();
+    if (!hasPermission) {
+      setVoiceButtonState(false);
+      return;
+    }
 
-  window.openHistoryDrawer = () => {
-    const d = $("history-drawer");
-    if (d) { d.classList.remove("hidden"); d.style.display = "flex"; window.renderHistoryList(); }
-  };
-  window.closeHistoryDrawer = () => {
-    const d = $("history-drawer");
-    if (d) { d.classList.add("hidden"); d.style.display = "none"; }
-  };
-  window.renderHistoryList = () => {
-    const list = $("history-list");
-    if (!list) return;
-    const q = ($("history-search")?.value || "").trim().toLowerCase();
-    const items = state.history.filter((m) => (m.text || "").toLowerCase().includes(q));
-    list.innerHTML = items.length
-      ? items.slice(-20).reverse().map((m) => `<div class="p-2 rounded bg-white/5">${(m.text || "").slice(0, 80)}</div>`).join("")
-      : '<div class="text-white/40 text-center py-4">خالی است</div>';
-  };
+    try {
+      const rec = new SpeechRecognitionCtor();
+      recognition = rec;
+      rec.lang = "fa-IR";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.continuous = false;
 
-  window.startNewChat = () => {
-    state.history = [];
-    saveHistory();
-    if ($("messages-container")) $("messages-container").innerHTML = "";
-    if ($("empty-hero")) $("empty-hero").style.display = "flex";
-    window.switchTab("chat");
-  };
+      const inp = $("chat-input");
+      const baseValue = (inp?.value || "").trim();
 
-  window.openModeSheet = () => { const m = $("mode-sheet"); if (m) { m.classList.remove("hidden"); m.style.display = "flex"; } };
-  window.closeModeSheet = () => { const m = $("mode-sheet"); if (m) { m.classList.add("hidden"); m.style.display = "none"; } };
-  window.setModel = (provider, model, mode) => {
-    state.provider = provider; state.model = model; state.mode = mode;
-    setLS(STORAGE.provider, provider); setLS(STORAGE.model, model); setLS(STORAGE.mode, mode);
-    if ($("mode-label")) $("mode-label").textContent = mode;
-    window.closeModeSheet();
-  };
+      rec.onstart = () => {
+        setVoiceButtonState(true);
+        showToast("در حال گوش دادن... صحبت کنید.");
+      };
 
-  window.quickAction = (kind) => {
-    const inp = $("chat-input");
-    if (!inp) return;
-    inp.value = kind === "image" ? "تصویر بساز: " : "یک اپ تک‌فایله HTML/CSS/JS بساز: ";
-    inp.focus();
-  };
+      rec.onresult = (ev) => {
+        let finalTranscript = "";
+        let interimTranscript = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+          const item = ev.results[i];
+          const text = item?.[0]?.transcript || "";
+          if (item?.isFinal) finalTranscript += text;
+          else interimTranscript += text;
+        }
+        const combined = (finalTranscript || interimTranscript).trim();
+        if (inp && combined) {
+          inp.value = baseValue ? `${baseValue} ${combined}` : combined;
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      };
 
-  window.clearAttachment = () => {
-    pendingAttachment = null;
-    if ($("file-input")) $("file-input").value = "";
-    $("attachment-pill")?.classList.add("hidden");
-  };
-  window.handleFileUpload = async (e) => {
-    const f = e.target?.files?.[0]; if (!f) return;
-    const txt = await f.text().catch(() => "");
-    pendingAttachment = { name: f.name, content: txt.slice(0, 12000) };
-    if ($("attachment-name")) $("attachment-name").textContent = f.name;
-    $("attachment-pill")?.classList.remove("hidden");
-  };
+      rec.onerror = (ev) => {
+        const code = ev?.error || "unknown";
+        setVoiceButtonState(false);
+        recognition = null;
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          showToast("اجازه میکروفون داده نشد. مجوز سایت/اپ را فعال کنید.");
+        } else if (code === "audio-capture") {
+          showToast("خطای سخت‌افزاری در ضبط صدا.");
+        } else if (code === "network") {
+          showToast("خطای شبکه در تشخیص گفتار (VPN یا اینترنت را بررسی کنید).");
+        } else if (code === "no-speech") {
+          showToast("صدایی شنیده نشد؛ دوباره تلاش کنید.");
+        } else {
+          showToast("خطای میکروفون: " + code);
+        }
+      };
 
-  window.toggleVoiceInput = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { showToast("تشخیص صدا در این مرورگر پشتیبانی نمی‌شود."); return; }
-    if (recognition) { recognition.stop(); recognition = null; return; }
-    recognition = new SR();
-    recognition.lang = "fa-IR";
-    recognition.onresult = (ev) => {
-      const t = ev.results?.[0]?.[0]?.transcript || "";
-      if ($("chat-input") && t) $("chat-input").value += ($("chat-input").value ? " " : "") + t;
-    };
-    recognition.start();
+      rec.onend = () => {
+        setVoiceButtonState(false);
+        recognition = null;
+      };
+
+      rec.start();
+    } catch (err) {
+      setVoiceButtonState(false);
+      recognition = null;
+      showToast("فعال‌سازی میکروفون ناموفق بود: " + (err?.message || ""));
+    }
   };
 
   window.stopGeneration = () => abortController?.abort();
