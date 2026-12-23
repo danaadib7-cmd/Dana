@@ -1,11 +1,27 @@
 {
-  "name": "Dana ai",
-  "short_name": "Dana ai",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#0b0d10",
-  "theme_color": "#0f766e",
-  "icons": [
-    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
-  ]
+"name": "Dana AI - دانا هوش مصنوعی",
+"short_name": "Dana AI",
+"description": "دستیار هوشمند فارسی برای چت، ساخت تصویر، جوان‌سازی عکس، پژوهش عمیق و ساخت اپ با پیش‌نمایش زنده.",
+"start_url": "./",
+"scope": "./",
+"display": "standalone",
+"orientation": "portrait",
+"background_color": "#0b1120",
+"theme_color": "#0b1120",
+"lang": "fa",
+"dir": "rtl",
+"icons": [
+{
+"src": "./icons/icon-192.png",
+"sizes": "192x192",
+"type": "image/png",
+"purpose": "any"
+},
+{
+"src": "./icons/icon-512.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "any maskable"
+}
+]
 }
