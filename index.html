@@ -15,7 +15,58 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="stylesheet" href="./css/style.css" />
 
-<link rel="stylesheet" href="css/dana-fix.css?v=76">
+<link rel="stylesheet" href="css/dana-fix.css?v=v77">
+
+<script id="dana-cache-auto-repair">
+(() => {
+  const BUILD_TAG = "2026-12-24-v77";
+  const KEY = "dana_last_build_tag";
+
+  async function purgeAllCaches() {
+    if ("caches" in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((n) => caches.delete(n)));
+    }
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) {
+        if (r.active) r.active.postMessage({ type: "DANA_PURGE_CACHES" });
+        await r.update().catch(() => {});
+      }
+    }
+  }
+
+  async function manualCacheRepair(reloadAfter = true) {
+    await purgeAllCaches().catch(() => {});
+    try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
+    if (reloadAfter) {
+      const u = new URL(location.href);
+      u.searchParams.set("_fresh", Date.now().toString(36));
+      location.replace(u.toString());
+    }
+  }
+
+  window.danaCacheRepair = manualCacheRepair;
+
+  const prev = (() => { try { return localStorage.getItem(KEY); } catch (_) { return null; } })();
+  if (prev && prev !== BUILD_TAG) {
+    purgeAllCaches().finally(() => {
+      try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
+    });
+  } else {
+    try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "DANA_SW_UPDATED" && ev.data.version !== BUILD_TAG) {
+        manualCacheRepair(true);
+      }
+    });
+    navigator.serviceWorker.register("./sw.js?v=" + BUILD_TAG, { updateViaCache: "none" }).catch(() => {});
+  }
+})();
+</script>
 </head>
 <body class="min-h-screen flex flex-col select-none">
   <!-- Top Bar -->
@@ -233,6 +284,6 @@
 
 
 <script src="js/dana-app-builder.js" defer></script>
-<script src="js/dana-fix.js?v=76" defer></script>
+<script src="js/dana-fix.js?v=v77" defer></script>
 </body>
 </html>
