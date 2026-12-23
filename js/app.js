@@ -544,6 +544,10 @@
     state.activeTab = tab;
     ["chat", "terminal", "image", "music", "settings"].forEach((t) => {
       const sec = $("tab-" + t);
+      if (sec) sec.classList.toggle("hidden", t !== tab);
+    });
+  };
+
   function setVoiceButtonState(recording) {
     isRecordingVoice = Boolean(recording);
     const btn = document.querySelector('button[onclick*="toggleVoiceInput"]');
