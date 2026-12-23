@@ -1,4 +1,4 @@
-const CACHE_NAME = "dana-ai-cache-v2";
+const CACHE_NAME = "dana-ai-cache-v3";
 const ASSETS = [
   "./",
   "./index.html",
