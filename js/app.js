@@ -122,6 +122,46 @@
         backdrop-filter: blur(4px);
       }
 
+      /* رفع شفافیت، z-index و ناخوانایی منوی انتخاب مدل (#mode-sheet) */
+      #mode-sheet {
+        background: rgba(2, 6, 23, 0.86) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+        z-index: 99998 !important;
+      }
+      #mode-sheet > div {
+        background: #0f172a !important;
+        border: 1px solid rgba(148, 163, 184, 0.32) !important;
+        box-shadow: 0 -12px 42px rgba(0, 0, 0, 0.82) !important;
+      }
+      #mode-sheet button {
+        background: rgba(30, 41, 59, 0.94) !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(148, 163, 184, 0.24) !important;
+      }
+
+      /* جلوگیری قطعی از اسکرول افقی، نصف شدن صفحه و بیرون زدن لینک‌های طولانی */
+      html, body {
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+      }
+      #messages-container,
+      [data-role="user"],
+      [data-role="assistant"],
+      .assistant-message,
+      .ai-message,
+      .dana-md {
+        max-width: 100% !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+        box-sizing: border-box !important;
+      }
+
+      /* بالا بردن دکمه + تا روی کادر نوشتن پیام نیفتد */
+      #danaPlusFab {
+        bottom: 118px !important;
+      }
+
       /* دکمه شناور اسکرول به پایین */
       #dana-scroll-down {
         position: fixed;
@@ -142,6 +182,107 @@
         box-shadow: 0 8px 20px rgba(0,0,0,0.45);
       }
       #dana-scroll-down.show { display: flex; }
+
+      /* استایل رندر زیبای Markdown */
+      .dana-md { line-height: 1.8; word-break: break-word; }
+      .dana-md h1, .dana-md h2, .dana-md h3 {
+        font-weight: 700;
+        color: #e0f2fe;
+        margin: 10px 0 6px;
+      }
+      .dana-md h1 { font-size: 1.15rem; }
+      .dana-md h2 { font-size: 1.05rem; }
+      .dana-md h3 { font-size: 0.98rem; }
+      .dana-md strong { color: #f8fafc; font-weight: 700; }
+      .dana-md em { color: #cbd5e1; font-style: italic; }
+      .dana-md ul { padding-right: 18px; margin: 6px 0; list-style: disc; }
+      .dana-md li { margin-bottom: 4px; }
+      .dana-md code {
+        background: rgba(15, 23, 42, 0.9);
+        color: #67e8f9;
+        padding: 1px 6px;
+        border-radius: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.82rem;
+        direction: ltr;
+        unicode-bidi: embed;
+      }
+      .dana-code-block {
+        background: #020617;
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        border-radius: 12px;
+        margin: 10px 0;
+        overflow: hidden;
+        direction: ltr;
+        text-align: left;
+      }
+      .dana-code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        background: rgba(15, 23, 42, 0.95);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        font-size: 11px;
+        color: #94a3b8;
+      }
+      .dana-code-copy {
+        background: rgba(56, 189, 248, 0.18);
+        color: #e0f2fe;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .dana-code-block pre {
+        margin: 0;
+        padding: 10px 12px;
+        overflow-x: auto;
+        font-size: 12px;
+        color: #e2e8f0;
+      }
+
+      /* کارت‌های پیشنهاد آماده در صفحه شروع چت */
+      #dana-starter-chips {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 14px auto 0;
+        max-width: 460px;
+        width: 100%;
+      }
+      .dana-chip-card {
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-radius: 14px;
+        padding: 10px 12px;
+        color: #e2e8f0;
+        font-size: 12px;
+        text-align: right;
+        cursor: pointer;
+        transition: transform 0.15s ease, border-color 0.15s ease;
+      }
+      .dana-chip-card:hover {
+        border-color: rgba(56, 189, 248, 0.55);
+        transform: translateY(-1px);
+      }
+
+      /* دکمه تلاش مجدد هنگام خطا یا تایم‌اوت */
+      .dana-retry-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 8px;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: rgba(244, 63, 94, 0.18);
+        color: #fecdd3;
+        border: 1px solid rgba(251, 113, 133, 0.4);
+        cursor: pointer;
+      }
 
       .dana-toast {
         position: fixed;
@@ -177,6 +318,97 @@
     };
     window.addEventListener("scroll", toggle, { passive: true });
     setTimeout(toggle, 400);
+  }
+
+  // تبدیل امن متن Markdown به HTML زیبا برای پاسخ‌های هوش مصنوعی
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function renderMarkdown(rawText) {
+    let text = String(rawText || "");
+    const codeBlocks = [];
+
+    text = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      const safeLang = escapeHtml(lang || "code");
+      const safeCode = escapeHtml(code.replace(/\n$/, ""));
+      codeBlocks.push(
+        `<div class="dana-code-block"><div class="dana-code-head"><span>${safeLang}</span><button type="button" class="dana-code-copy" onclick="navigator.clipboard?.writeText(this.closest('.dana-code-block').querySelector('code').innerText).then(()=>{this.textContent='کپی شد ✓';setTimeout(()=>this.textContent='کپی کد',1400);})">کپی کد</button></div><pre><code>${safeCode}</code></pre></div>`
+      );
+      return `@@DANA_CODE_${idx}@@`;
+    });
+
+    text = escapeHtml(text);
+    text = text.replace(/^### (.*)$/gm, "<h3>$1</h3>");
+    text = text.replace(/^## (.*)$/gm, "<h2>$1</h2>");
+    text = text.replace(/^# (.*)$/gm, "<h1>$1</h1>");
+    text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/\*(.*?)\*/g, "<em>$1</em>");
+    text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+    text = text.replace(/^(?:-|\*) (.*)$/gm, "<li>$1</li>");
+    text = text.replace(/(?:<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`);
+    text = text.replace(/\n/g, "<br>");
+
+    codeBlocks.forEach((html, idx) => {
+      text = text.replace(`@@DANA_CODE_${idx}@@`, html);
+    });
+    return `<div class="dana-md">${text}</div>`;
+  }
+
+  // ساخت ۴ کارت پیشنهاد آماده در صفحه شروع چت
+  function initStarterChips() {
+    const hero = $("empty-hero");
+    if (!hero || $("dana-starter-chips")) return;
+    const grid = document.createElement("div");
+    grid.id = "dana-starter-chips";
+    const items = [
+      { label: "🎨 ساخت تصویر حرفه‌ای", prompt: "تصویر بساز: یک تاج طلایی سلطنتی با یاقوت قرمز روی پس‌زمینه مخملی تیره" },
+      { label: "✍️ کپشن اینستاگرام", prompt: "یک کپشن جذاب و کوتاه اینستاگرامی همراه با هشتگ برای معرفی پیج جدید بنویس." },
+      { label: "📝 خلاصه‌سازی متن", prompt: "این متن را به‌صورت کوتاه، نکات کلیدی و خوانا خلاصه کن:\n" },
+      { label: "🚀 ساخت اپلیکیشن", prompt: "یک اپ تک‌فایله کامل HTML/CSS/JS با طراحی فارسی و مدرن بساز برای: " }
+    ];
+    items.forEach((it) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dana-chip-card";
+      b.textContent = it.label;
+      b.onclick = () => {
+        const inp = $("chat-input");
+        if (!inp) return;
+        inp.value = it.prompt;
+        inp.focus();
+      };
+      grid.appendChild(b);
+    });
+    hero.appendChild(grid);
+  }
+
+  // نمایش دکمه تلاش مجدد روی پیام خطا یا تایم‌اوت
+  function attachRetryButton(botEl, rawPrompt, message) {
+    if (!botEl) return;
+    botEl.dataset.danaActionsAttached = "";
+    botEl.innerHTML = "";
+    const msg = document.createElement("div");
+    msg.textContent = message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "dana-retry-btn";
+    retry.textContent = "🔄 تلاش مجدد";
+    retry.onclick = () => {
+      const inp = $("chat-input");
+      if (inp && typeof window.sendMessage === "function") {
+        inp.value = rawPrompt;
+        botEl.remove();
+        window.sendMessage();
+      }
+    };
+    botEl.append(msg, retry);
+    botEl.dataset.rawText = message;
+    window.DanaAttachMessageActions?.(botEl);
   }
 
   function showToast(msg) {
@@ -231,6 +463,11 @@
     if (isLoading) {
       d.dataset.danaActionsAttached = "1";
       d.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    } else if (role === "assistant") {
+      d.innerHTML = renderMarkdown(text);
+      if (attachActions && typeof window.DanaAttachMessageActions === "function") {
+        window.DanaAttachMessageActions(d);
+      }
     } else {
       d.textContent = text;
       if (attachActions && typeof window.DanaAttachMessageActions === "function") {
@@ -264,6 +501,37 @@
       ) || /^یک\s+پرامپت\s+تصویر/i.test(text);
     if (!isImageKeyword) return null;
     return text.replace(prefixRegex, "").trim() || text;
+  }
+
+  // ترجمه خودکار پرامپت فارسی به انگلیسی برای ساخت تصویر دقیق‌تر
+  async function translatePromptToEnglish(text) {
+    if (!/[\u0600-\u06FF]/.test(text)) return text;
+    try {
+      const endpoint = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, "");
+      const headers = { "Content-Type": "application/json" };
+      if (state.adminToken) headers["X-Admin-Token"] = state.adminToken;
+      const ctrl = new AbortController();
+      const tId = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          prompt: `Translate the following Persian image description into a concise, vivid English image generation prompt. Return ONLY the English prompt with no explanation or quotes:\n\n${text}`,
+          provider: state.provider,
+          model: state.model,
+          mode: "Fast",
+          stream: false,
+          lang: "en"
+        })
+      });
+      clearTimeout(tId);
+      if (!res.ok) return text;
+      const out = (await res.text() || "").trim().replace(/^["']|["']$/g, "");
+      return out.length > 2 ? out : text;
+    } catch {
+      return text;
+    }
   }
 
   window.switchTab = (tab) => {
@@ -402,12 +670,10 @@
     const promptEl = $("image-prompt") || $("chat-input");
     const ratioEl = $("image-ratio");
     const outEl = $("image-result") || $("tab-image");
-    const prompt = (promptEl?.value || "").trim();
-    if (!prompt) { showToast("ابتدا توضیح تصویر را بنویس."); return; }
+    const rawPrompt = (promptEl?.value || "").trim();
+    if (!rawPrompt) { showToast("ابتدا توضیح تصویر را بنویس."); return; }
     const ratio = ratioEl?.value || "16:9";
     const [w, h] = ratio === "1:1" ? [1024, 1024] : ratio === "9:16" ? [768, 1344] : [1280, 720];
-    const seed = Math.floor(Math.random() * 999999);
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
     let box = $("image-preview-box");
     if (!box && outEl) {
       box = document.createElement("div");
@@ -417,9 +683,14 @@
     }
     if (box) {
       box.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    }
+    const prompt = await translatePromptToEnglish(rawPrompt);
+    const seed = Math.floor(Math.random() * 999999);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+    if (box) {
       const img = new Image();
       img.src = url;
-      img.alt = prompt;
+      img.alt = rawPrompt;
       img.className = "w-full rounded-2xl border border-white/15";
       img.onload = () => {
         box.innerHTML = "";
@@ -469,8 +740,9 @@
 
     if (imagePrompt) {
       clearTimeout(timeoutId);
+      const enPrompt = await translatePromptToEnglish(imagePrompt);
       const seed = Math.floor(Math.random() * 999999);
-      const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+      const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
       if (botEl) {
         botEl.dataset.danaActionsAttached = "";
         botEl.innerHTML = `
@@ -509,32 +781,23 @@
       const txt = await res.text();
 
       if (!res.ok) {
-        if (botEl) {
-          botEl.dataset.danaActionsAttached = "";
-          botEl.textContent = `خطای سرور (${res.status}): ${txt.slice(0, 200)}`;
-          botEl.dataset.rawText = botEl.textContent;
-          window.DanaAttachMessageActions?.(botEl);
-        }
+        attachRetryButton(botEl, raw, `خطای سرور (${res.status}): ${txt.slice(0, 200)}`);
         return;
       }
 
       if (botEl) {
         botEl.dataset.danaActionsAttached = "";
-        botEl.textContent = txt || "پاسخ خالی بود.";
-        botEl.dataset.rawText = botEl.textContent;
+        botEl.innerHTML = renderMarkdown(txt || "پاسخ خالی بود.");
+        botEl.dataset.rawText = txt || "پاسخ خالی بود.";
         window.DanaAttachMessageActions?.(botEl);
       }
       state.history.push({ role: "assistant", text: txt });
       saveHistory();
     } catch (err) {
-      if (botEl) {
-        botEl.dataset.danaActionsAttached = "";
-        botEl.textContent = err?.name === "AbortError"
-          ? "زمان پاسخ‌گویی تمام شد (تایم‌اوت). دوباره تلاش کنید."
-          : "خطای شبکه (CORS/Worker/VPN): " + (err?.message || "Failed to fetch");
-        botEl.dataset.rawText = botEl.textContent;
-        window.DanaAttachMessageActions?.(botEl);
-      }
+      const errMsg = err?.name === "AbortError"
+        ? "زمان پاسخ‌گویی تمام شد (تایم‌اوت). دوباره تلاش کنید."
+        : "خطای شبکه (CORS/Worker/VPN): " + (err?.message || "Failed to fetch");
+      attachRetryButton(botEl, raw, errMsg);
     } finally {
       clearTimeout(timeoutId);
       state.busy = false;
@@ -571,6 +834,7 @@
     runSelfHeal();
     injectAmbientStyles();
     initScrollDownButton();
+    initStarterChips();
     document.querySelectorAll("button").forEach((b) => {
       if ((b.textContent || "").includes("ساخت تصویر") && !b.getAttribute("onclick")) {
         b.addEventListener("click", () => window.generateImage());
