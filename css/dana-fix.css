@@ -1,53 +1,100 @@
+/* Dana UI Fix v7.3 - Isolated Styles */
 .dana-dots {
   display: inline-flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
   vertical-align: middle;
+  padding: 4px 8px;
 }
 
-.dana-dots span {
-  width: 6px;
-  height: 6px;
+.dana-dots span,
+.dana-dots .dot {
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: currentColor;
-  opacity: 0.35;
+  display: inline-block;
+  opacity: 0.45;
+  transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
-.dana-dots[data-state="connecting"] span,
-.dana-dots[data-state="thinking"] span,
-.dana-dots[data-state="streaming"] span {
-  animation: danaDotsPulse 1s infinite ease-in-out;
+.dana-dots span:nth-child(1), .dana-dots .dot:nth-child(1) { background: #22c55e; }
+.dana-dots span:nth-child(2), .dana-dots .dot:nth-child(2) { background: #3b82f6; }
+.dana-dots span:nth-child(3), .dana-dots .dot:nth-child(3) { background: #a855f7; }
+
+/* 6 states */
+.dana-dots[data-state="idle"] span { opacity: 0.45; transform: scale(0.95); }
+.dana-dots[data-state="connecting"] span { animation: danaConnect 1.2s infinite ease-in-out; }
+.dana-dots[data-state="thinking"] span { animation: danaThink 0.9s infinite ease-in-out; }
+.dana-dots[data-state="streaming"] span { animation: danaStream 0.65s infinite ease-in-out; }
+.dana-dots[data-state="done"] span { opacity: 1; transform: scale(1.08); }
+.dana-dots[data-state="error"] span { background: #ef4444 !important; opacity: 1; animation: danaError 0.45s ease-in-out 2; }
+
+.dana-dots span:nth-child(2) { animation-delay: 0.16s; }
+.dana-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes danaConnect {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes danaThink {
+  0%, 100% { opacity: 0.35; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-5px); }
+}
+@keyframes danaStream {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+@keyframes danaError {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
 }
 
-.dana-dots span:nth-child(2) { animation-delay: 0.15s; }
-.dana-dots span:nth-child(3) { animation-delay: 0.3s; }
+/* Scroll-to-bottom button */
+#dana-scroll-down-btn {
+  position: fixed;
+  left: 16px;
+  bottom: 112px;
+  z-index: 45;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+#dana-scroll-down-btn.is-visible { display: flex; }
 
-.dana-dots[data-state="done"] span { opacity: 0.9; }
-.dana-dots[data-state="error"] { color: #f43f5e; }
-.dana-dots[data-state="error"] span { opacity: 1; }
-
-.dana-header-ready { transition: opacity 0.2s ease, transform 0.2s ease; }
-
-[data-dana-hidden-action="1"] {
-  display: none !important;
-  visibility: hidden !important;
+/* Message action bars */
+.dana-msg-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.dana-msg-actions button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 12px;
+  cursor: pointer;
 }
 
-/* بهبود کنتراست دکمه ارسال و جلوگیری از هم‌پوشانی دکمه + */
+/* Contrast fix for send button without breaking layout */
 #send-btn,
 button[onclick*="sendMessage"] {
-  color: #06131a !important;
-  background: #e2e8f0 !important;
-  font-weight: 700 !important;
   opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
-.dana-fab-safe {
-  margin-bottom: 12px !important;
-  z-index: 30 !important;
-}
-
-@keyframes danaDotsPulse {
-  0%, 100% { opacity: 0.25; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-2px); }
+/* Hide exact quick action chips only if requested */
+[data-dana-hidden-action="1"] {
+  display: none !important;
 }
