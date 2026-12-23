@@ -28,6 +28,25 @@
 
 .dana-header-ready { transition: opacity 0.2s ease, transform 0.2s ease; }
 
+[data-dana-hidden-action="1"] {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+/* بهبود کنتراست دکمه ارسال و جلوگیری از هم‌پوشانی دکمه + */
+#send-btn,
+button[onclick*="sendMessage"] {
+  color: #06131a !important;
+  background: #e2e8f0 !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+
+.dana-fab-safe {
+  margin-bottom: 12px !important;
+  z-index: 30 !important;
+}
+
 @keyframes danaDotsPulse {
   0%, 100% { opacity: 0.25; transform: translateY(0); }
   50% { opacity: 1; transform: translateY(-2px); }
