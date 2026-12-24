@@ -1,0 +1,18 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dana Diag</title><body style="background:#090d16;color:#e5e7eb;font-family:sans-serif;padding:16px">
+<h3>تست مستقیم بدون Service Worker</h3>
+<textarea id="t" rows="3" style="width:100%;padding:8px;border-radius:8px">سلام</textarea>
+<button id="go" style="margin-top:8px;padding:10px 16px;border-radius:8px">ارسال به Worker</button>
+<pre id="out" style="margin-top:12px;white-space:pre-wrap;background:#111827;padding:12px;border-radius:8px"></pre>
+<script>
+go.onclick = async () => {
+  out.textContent = "در حال ارسال...";
+  try {
+    const r = await fetch("https://dana-ai.dlrba.workers.dev", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:t.value,stream:false,lang:"fa"})
+    });
+    out.textContent = r.status + "\n" + await r.text();
+  } catch (e) { out.textContent = "ERR: " + e.message; }
+};
+</script></body></html>
