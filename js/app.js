@@ -1827,3 +1827,89 @@
     scanMultiApps();
   }
 })();
+
+;(() => {
+  if (window.__danaStep2Watermark) return;
+  window.__danaStep2Watermark = true;
+
+  const style = document.createElement("style");
+  style.id = "dana-step2-style";
+  style.textContent = `
+    .dana-wm-frame{position:relative!important;display:block!important;width:100%!important;border-radius:16px!important;overflow:hidden!important;background:#090d16!important}
+    .dana-wm-frame img,.dana-wm-frame canvas{display:block!important;width:100%!important;height:auto!important}
+    .dana-wm-tag{position:absolute!important;right:8px!important;bottom:8px!important;z-index:30!important;padding:4px 12px!important;border-radius:999px!important;font-size:11px!important;font-weight:800!important;pointer-events:none!important}
+    .dana-wm-classic{background:rgba(2,6,23,.94)!important;color:#f8fafc!important;border:1px solid rgba(148,163,184,.55)!important}
+    .dana-wm-neon{background:rgba(6,78,59,.92)!important;color:#6ee7b7!important;border:1px solid rgba(52,211,153,.85)!important;box-shadow:0 0 14px rgba(16,185,129,.45)!important}
+    .dana-wm-minimal{background:rgba(15,23,42,.72)!important;color:rgba(255,255,255,.92)!important;border:1px solid rgba(255,255,255,.2)!important;backdrop-filter:blur(4px)!important}
+    .dana-wm-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;direction:rtl}
+    .dana-wm-btn{padding:5px 10px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(30,41,59,.9);color:#e2e8f0;border:1px solid rgba(148,163,184,.3);cursor:pointer}
+    .dana-wm-btn.active{border-color:#38bdf8;color:#7dd3fc}
+  `;
+  document.head?.appendChild(style);
+
+  function applyStyleClass(tag, mode) {
+    if (!tag) return;
+    tag.classList.remove("dana-wm-classic", "dana-wm-neon", "dana-wm-minimal");
+    tag.classList.add("dana-wm-classic");
+    if (mode === "neon") {
+      tag.classList.remove("dana-wm-classic");
+      tag.classList.add("dana-wm-neon");
+    } else if (mode === "minimal") {
+      tag.classList.remove("dana-wm-classic");
+      tag.classList.add("dana-wm-minimal");
+    }
+  }
+
+  function enhanceImageCard(img) {
+    if (!img || img.dataset.danaStep2Done === "1") return;
+    const src = img.currentSrc || img.src || "";
+    if (!/pollinations\.ai/i.test(src)) return;
+    img.dataset.danaStep2Done = "1";
+
+    const parent = img.parentElement;
+    if (!parent) return;
+
+    const frame = document.createElement("div");
+    frame.className = "dana-wm-frame";
+    parent.insertBefore(frame, img);
+    frame.appendChild(img);
+
+    const tag = document.createElement("span");
+    tag.className = "dana-wm-tag dana-wm-classic";
+    tag.textContent = "Dana ai";
+    frame.appendChild(tag);
+
+    const controls = document.createElement("div");
+    controls.className = "dana-wm-controls";
+    const modes = [
+      { id: "classic", label: "قاب کلاسیک" },
+      { id: "neon", label: "قاب نئون" },
+      { id: "minimal", label: "مینیمال" }
+    ];
+    const btns = [];
+    modes.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dana-wm-btn" + (i === 0 ? " active" : "");
+      b.textContent = m.label;
+      b.onclick = () => {
+        btns.forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        applyStyleClass(tag, m.id);
+      };
+      btns.push(b);
+      controls.appendChild(b);
+    });
+    parent.appendChild(controls);
+  }
+
+  const scan = () => {
+    document.querySelectorAll("img").forEach(enhanceImageCard);
+  };
+
+  const obs = new MutationObserver(scan);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    scan();
+  }
+})();
