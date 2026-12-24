@@ -100,7 +100,32 @@
       z-index: 2147483647 !important;
     }
   `;
-  document.head?.appendChild(style);
+  
+/* dana-wm-inside-frame */
+style.textContent += `
+  .dana-wm-frame, .dana-img-wrap { position: relative !important; overflow: hidden !important; }
+  .dana-wm-frame .dana-wm-tag,
+  .dana-wm-frame .dana-wm-classic,
+  .dana-wm-frame .dana-wm-neon,
+  .dana-wm-frame .dana-wm-minimal,
+  .dana-wm-frame .dana-img-watermark,
+  .dana-wm-frame .dana-wm-badge,
+  .dana-wm-frame [class*="watermark"],
+  .dana-wm-frame [class*="wm-"] {
+    position: absolute !important;
+    right: 12px !important;
+    bottom: 10px !important;
+    left: auto !important;
+    top: auto !important;
+    margin: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+    z-index: 5 !important;
+  }
+`;
+document.head?.appendChild(style);
 
   function ensureLb() {
     if (document.getElementById("dana-lb-final")) return;

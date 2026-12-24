@@ -147,7 +147,6 @@
     const drawWatermark = () => {
       ctx.save();
       ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
-      ctx.fillRect(canvas.width - 210, canvas.height - 64, 190, 44);
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 24px sans-serif";
       ctx.textAlign = "center";
