@@ -2269,3 +2269,144 @@
     run();
   }
 })();
+
+;(() => {
+  if (window.__danaStep4FixAndMusic) return;
+  window.__danaStep4FixAndMusic = true;
+
+  // 1) حذف قطعی هر کادر/پس‌زمینه روی متن واترمارک Dana ai
+  const fixStyle = document.createElement("style");
+  fixStyle.id = "dana-wm-unbox-final";
+  fixStyle.textContent = `
+    .dana-wm-frame span,
+    .dana-wm-box span,
+    .dana-img-wrap span,
+    [class*="watermark"],
+    [class*="wm-"] {
+      background: none !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      border: 0 !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      color: rgba(255, 255, 255, 0.96) !important;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.98), 0 0 10px rgba(0,0,0,0.9) !important;
+    }
+    .dana-user-del-row {
+      display: flex !important;
+      justify-content: flex-end !important;
+      margin-top: 8px !important;
+    }
+    .dana-user-del-btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      padding: 5px 12px !important;
+      border-radius: 10px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      color: #fecdd3 !important;
+      background: rgba(190, 18, 60, 0.25) !important;
+      border: 1.5px solid #f43f5e !important;
+      cursor: pointer !important;
+    }
+    .dana-preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
+    }
+    .dana-preset-btn {
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      cursor: pointer;
+    }
+  `;
+  document.head?.appendChild(fixStyle);
+
+  // 2) اطمینان از وجود دکمه قرمز حذف زیر هر پیام کاربر (حتی اگر data-role ست نشده باشد)
+  function ensureUserDeleteButtons() {
+    const bubbles = document.querySelectorAll('[data-role="user"], .dana-user-bubble');
+    bubbles.forEach((el) => {
+      if (el.querySelector(".dana-user-del-row")) return;
+      const row = document.createElement("div");
+      row.className = "dana-user-del-row";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dana-user-del-btn";
+      btn.textContent = "🗑 حذف";
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const next = el.nextElementSibling;
+        if (next && !next.matches('[data-role="user"], .dana-user-bubble')) {
+          next.remove();
+        }
+        el.remove();
+        window.showToast?.("پیام حذف شد.");
+      };
+      row.appendChild(btn);
+      el.appendChild(row);
+    });
+  }
+
+  // 3) قدم ۴: Presetهای آماده استودیو موزیک (Lo-Fi, Ambient, Synth Bass)
+  function initMusicPresets() {
+    const tabMusic = document.getElementById("tab-music");
+    if (!tabMusic || document.getElementById("dana-music-presets")) return;
+
+    const presets = [
+      { label: "🎹 Lo-Fi", prompt: "آرام، پیانو لوفای، گرم، ۶ ثانیه", rate: "0.92", bass: "6" },
+      { label: "🌌 Ambient", prompt: "فضایی، آمبینت، پد نرم، ۶ ثانیه", rate: "0.85", bass: "3" },
+      { label: "🔊 Synth Bass", prompt: "باس سینث، ریتمیک، مدرن، ۶ ثانیه", rate: "1.05", bass: "10" }
+    ];
+
+    const wrap = document.createElement("div");
+    wrap.id = "dana-music-presets";
+    wrap.className = "dana-preset-row";
+
+    presets.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dana-preset-btn";
+      btn.textContent = p.label;
+      btn.onclick = () => {
+        const promptInp = document.getElementById("music-prompt");
+        const rateInp = document.getElementById("remix-rate");
+        const bassInp = document.getElementById("remix-bass");
+        if (promptInp) promptInp.value = p.prompt;
+        if (rateInp) {
+          rateInp.value = p.rate;
+          window.lblRate?.();
+        }
+        if (bassInp) {
+          bassInp.value = p.bass;
+          window.lblBass?.();
+        }
+        document.getElementById("dana-gen-music-btn")?.click();
+        window.showToast?.("پریست " + p.label + " اعمال شد.");
+      };
+      wrap.appendChild(btn);
+    });
+
+    tabMusic.prepend(wrap);
+  }
+
+  const run = () => {
+    ensureUserDeleteButtons();
+    initMusicPresets();
+  };
+
+  const obs = new MutationObserver(run);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    run();
+  }
+})();
