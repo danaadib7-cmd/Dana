@@ -1729,681 +1729,206 @@
 })();
 
 ;(() => {
-  if (window.__danaStep1MultiPreview) return;
-  window.__danaStep1MultiPreview = true;
+  if (window.__danaFinalCleanPatch) return;
+  window.__danaFinalCleanPatch = true;
+
+  // حذف استایل‌های متناقض قبلی
+  ["dana-step1-style","dana-step2-style","dana-step3-style","dana-step4-style","dana-wm-unbox-final","dana-core-v3-style"].forEach(id => {
+    document.getElementById(id)?.remove();
+  });
 
   const style = document.createElement("style");
-  style.id = "dana-step1-style";
+  style.id = "dana-final-clean-style";
   style.textContent = `
-    .dana-step1-bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;direction:rtl}
-    .dana-step1-btn{padding:6px 12px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(13,148,136,.22);color:#99f6e4;border:1px solid rgba(45,212,191,.45);cursor:pointer}
-    .dana-step1-btn:hover{background:rgba(13,148,136,.35)}
+    /* 1) واترمارک Dana ai کاملاً بدون کادر و بدون پس‌زمینه */
+    .dana-wm-frame, .dana-img-wrap { position: relative !important; display: block !important; overflow: hidden !important; border-radius: 16px !important; }
+    .dana-wm-frame img, .dana-img-wrap img { display: block !important; width: 100% !important; height: auto !important; cursor: zoom-in !important; }
+    .dana-wm-tag, .dana-wm-classic, .dana-wm-neon, .dana-wm-minimal, .dana-img-watermark, .dana-wm-badge {
+      position: absolute !important; right: 10px !important; bottom: 8px !important; left: auto !important; top: auto !important;
+      z-index: 25 !important; pointer-events: none !important;
+      background: none !important; background-color: transparent !important; background-image: none !important;
+      border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      padding: 0 !important; border-radius: 0 !important;
+      color: rgba(255,255,255,0.96) !important; font-size: 13px !important; font-weight: 900 !important; letter-spacing: 0.6px !important;
+      text-shadow: 0 1px 2px rgba(0,0,0,1), 0 0 12px rgba(0,0,0,0.95) !important;
+    }
+
+    /* 2) حذف دکمه‌های حذفِ تکراری و قرار دادن یک دکمه قرمز کنار بقیه دکمه‌ها */
+    .dana-user-del-wrap, .dana-user-del-row { display: none !important; }
+    .dana-del-inline-btn {
+      display: inline-flex !important; align-items: center !important; gap: 4px !important;
+      padding: 5px 11px !important; border-radius: 10px !important; font-size: 11px !important; font-weight: 700 !important;
+      color: #fecdd3 !important; background: rgba(190,18,60,0.28) !important; border: 1.5px solid #f43f5e !important; cursor: pointer !important;
+    }
+
+    /* 3) لایت‌باکس واقعیِ تمام‌صفحه روی همه لایه‌ها */
+    #dana-lightbox-v2 {
+      position: fixed !important; inset: 0 !important; z-index: 2147483647 !important;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(2,6,23,0.95); backdrop-filter: blur(10px); padding: 14px;
+    }
+    #dana-lightbox-v2.open { display: flex !important; }
+    #dana-lightbox-v2 img { max-width: 100%; max-height: 84vh; border-radius: 16px; object-fit: contain; }
+    #dana-lightbox-v2 .dana-lb-close {
+      position: fixed; top: 18px; left: 18px; width: 42px; height: 42px; border-radius: 9999px;
+      background: #e11d48; color: #fff; border: 1px solid rgba(255,255,255,0.4); font-size: 22px; cursor: pointer;
+    }
+
+    /* 4) نوار پیش‌نمایش زنده + ZIP چندفایله */
+    .dana-step1-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; direction: rtl; }
+    .dana-step1-btn { padding: 6px 12px; border-radius: 10px; font-size: 11px; font-weight: 700; background: rgba(13,148,136,.24); color: #99f6e4; border: 1px solid rgba(45,212,191,.45); cursor: pointer; }
   `;
   document.head?.appendChild(style);
 
-  function extractFilesFromMessage(el) {
-    const blocks = [...el.querySelectorAll("pre code")];
-    if (blocks.length < 2) return null;
-    const defaults = ["index.html", "css/style.css", "js/app.js"];
-    return blocks.map((codeEl, idx) => {
-      const headText = codeEl.closest(".dana-code-block")?.querySelector(".dana-code-head span")?.textContent || "";
-      const matchName = headText.match(/(index\.html|style\.css|css\/style\.css|app\.js|js\/app\.js|[\w.-]+\.(?:html|css|js|json))/i);
-      const name = matchName ? matchName[1] : (defaults[idx] || `file-${idx + 1}.txt`);
-      return { name, content: codeEl.innerText || "" };
-    });
-  }
-
-  function openLiveMultiPreview(files) {
-    const modal = document.getElementById("preview-modal");
-    const iframe = document.getElementById("preview-iframe");
-    if (!modal || !iframe) return;
-
-    const htmlFile = files.find((f) => f.name.endsWith(".html"))?.content || "<div id='app'></div>";
-    const cssFile = files.find((f) => f.name.endsWith(".css"))?.content || "";
-    const jsFile = files.find((f) => f.name.endsWith(".js"))?.content || "";
-
-    let doc = htmlFile;
-    if (cssFile) {
-      doc = doc.includes("</head>")
-        ? doc.replace("</head>", `<style>${cssFile}</style></head>`)
-        : `<style>${cssFile}</style>` + doc;
-    }
-    if (jsFile) {
-      doc = doc.includes("</body>")
-        ? doc.replace("</body>", `<script>${jsFile}<\/script></body>`)
-        : doc + `<script>${jsFile}<\/script>`;
-    }
-
-    iframe.srcdoc = doc;
-    modal.classList.remove("hidden");
-    modal.classList.add("flex");
-    modal.style.display = "flex";
-  }
-
-  function scanMultiApps() {
-    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
-      if (el.dataset.danaStep1Done === "1") return;
-      const files = extractFilesFromMessage(el);
-      if (!files) return;
-      el.dataset.danaStep1Done = "1";
-
-      const bar = document.createElement("div");
-      bar.className = "dana-step1-bar";
-
-      const previewBtn = document.createElement("button");
-      previewBtn.type = "button";
-      previewBtn.className = "dana-step1-btn";
-      previewBtn.textContent = "▶ پیش‌نمایش زنده";
-      previewBtn.onclick = () => openLiveMultiPreview(files);
-      bar.appendChild(previewBtn);
-
-      if (window.JSZip) {
-        const zipBtn = document.createElement("button");
-        zipBtn.type = "button";
-        zipBtn.className = "dana-step1-btn";
-        zipBtn.textContent = `📦 دانلود ZIP (${files.length} فایل)`;
-        zipBtn.onclick = async () => {
-          const zip = new window.JSZip();
-          files.forEach((f) => zip.file(f.name, f.content));
-          const blob = await zip.generateAsync({ type: "blob" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "dana-multi-app.zip";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          window.showToast?.("فایل ZIP آماده شد.");
-        };
-        bar.appendChild(zipBtn);
-      }
-
-      el.prepend(bar);
-    });
-  }
-
-  const obs = new MutationObserver(scanMultiApps);
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-    scanMultiApps();
-  }
-})();
-
-;(() => {
-  if (window.__danaStep2Watermark) return;
-  window.__danaStep2Watermark = true;
-
-  const style = document.createElement("style");
-  style.id = "dana-step2-style";
-  style.textContent = `
-    .dana-wm-frame{position:relative!important;display:block!important;width:100%!important;border-radius:16px!important;overflow:hidden!important;background:#090d16!important}
-    .dana-wm-frame img,.dana-wm-frame canvas{display:block!important;width:100%!important;height:auto!important}
-    .dana-wm-tag{position:absolute!important;right:8px!important;bottom:8px!important;z-index:30!important;padding:4px 12px!important;border-radius:999px!important;font-size:11px!important;font-weight:800!important;pointer-events:none!important}
-    .dana-wm-classic{background:rgba(2,6,23,.94)!important;color:#f8fafc!important;border:1px solid rgba(148,163,184,.55)!important}
-    .dana-wm-neon{background:rgba(6,78,59,.92)!important;color:#6ee7b7!important;border:1px solid rgba(52,211,153,.85)!important;box-shadow:0 0 14px rgba(16,185,129,.45)!important}
-    .dana-wm-minimal{background:rgba(15,23,42,.72)!important;color:rgba(255,255,255,.92)!important;border:1px solid rgba(255,255,255,.2)!important;backdrop-filter:blur(4px)!important}
-    .dana-wm-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;direction:rtl}
-    .dana-wm-btn{padding:5px 10px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(30,41,59,.9);color:#e2e8f0;border:1px solid rgba(148,163,184,.3);cursor:pointer}
-    .dana-wm-btn.active{border-color:#38bdf8;color:#7dd3fc}
-  `;
-  document.head?.appendChild(style);
-
-  function applyStyleClass(tag, mode) {
-    if (!tag) return;
-    tag.classList.remove("dana-wm-classic", "dana-wm-neon", "dana-wm-minimal");
-    tag.classList.add("dana-wm-classic");
-    if (mode === "neon") {
-      tag.classList.remove("dana-wm-classic");
-      tag.classList.add("dana-wm-neon");
-    } else if (mode === "minimal") {
-      tag.classList.remove("dana-wm-classic");
-      tag.classList.add("dana-wm-minimal");
-    }
-  }
-
-  function enhanceImageCard(img) {
-    if (!img || img.dataset.danaStep2Done === "1") return;
-    const src = img.currentSrc || img.src || "";
-    if (!/pollinations\.ai/i.test(src)) return;
-    img.dataset.danaStep2Done = "1";
-
-    const parent = img.parentElement;
-    if (!parent) return;
-
-    const frame = document.createElement("div");
-    frame.className = "dana-wm-frame";
-    parent.insertBefore(frame, img);
-    frame.appendChild(img);
-
-    const tag = document.createElement("span");
-    tag.className = "dana-wm-tag dana-wm-classic";
-    tag.textContent = "Dana ai";
-    frame.appendChild(tag);
-
-    const controls = document.createElement("div");
-    controls.className = "dana-wm-controls";
-    const modes = [
-      { id: "classic", label: "قاب کلاسیک" },
-      { id: "neon", label: "قاب نئون" },
-      { id: "minimal", label: "مینیمال" }
-    ];
-    const btns = [];
-    modes.forEach((m, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "dana-wm-btn" + (i === 0 ? " active" : "");
-      b.textContent = m.label;
-      b.onclick = () => {
-        btns.forEach((x) => x.classList.remove("active"));
-        b.classList.add("active");
-        applyStyleClass(tag, m.id);
-      };
-      btns.push(b);
-      controls.appendChild(b);
-    });
-    parent.appendChild(controls);
-  }
-
-  const scan = () => {
-    document.querySelectorAll("img").forEach(enhanceImageCard);
-  };
-
-  const obs = new MutationObserver(scan);
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-    scan();
-  }
-})();
-
-;(() => {
-  if (window.__danaStep3Core) return;
-  window.__danaStep3Core = true;
-
-  // 1) حذف کادر سیاه واترمارک و تبدیل به متن حک‌شده خالص روی تصویر
-  const style = document.createElement("style");
-  style.id = "dana-step3-style";
-  style.textContent = `
-    .dana-wm-tag,
-    .dana-wm-classic,
-    .dana-wm-neon,
-    .dana-wm-minimal,
-    .dana-img-watermark,
-    .dana-wm-badge {
-      background: transparent !important;
-      background-color: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      padding: 0 4px !important;
-      border-radius: 0 !important;
-      color: rgba(255, 255, 255, 0.92) !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.6px !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75) !important;
-    }
-    .dana-wm-btn.active[data-mode="neon"],
-    .dana-wm-tag.dana-wm-neon {
-      color: #a7f3d0 !important;
-      text-shadow: 0 0 8px rgba(16, 185, 129, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95) !important;
-    }
-    .dana-wm-btn.active[data-mode="minimal"],
-    .dana-wm-tag.dana-wm-minimal {
-      color: rgba(248, 250, 252, 0.78) !important;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
-    }
-
-    /* 2) اتصال فاز نقطه‌چین سه‌رنگ به وضعیت واقعی درخواست */
-    .dana-dots[data-dana-phase="build"] { animation-duration: 0.85s !important; filter: hue-rotate(15deg) saturate(1.25); }
-    .dana-dots[data-dana-phase="expert"] { animation-duration: 2.2s !important; filter: hue-rotate(-20deg) brightness(1.08); }
-    .dana-dots[data-dana-phase="image"] { gap: 11px !important; filter: saturate(1.4); }
-    .dana-dots[data-dana-phase="fast"] { animation-duration: 1.25s !important; }
-  `;
-  document.head?.appendChild(style);
-
-  // علامت‌گذاری دکمه‌های حالت واترمارک برای هماهنگی بدون باکس
-  const tagWatermarkButtons = () => {
-    document.querySelectorAll(".dana-wm-controls").forEach((ctrl) => {
-      const btns = [...ctrl.querySelectorAll(".dana-wm-btn")];
-      const modes = ["classic", "neon", "minimal"];
-      btns.forEach((b, i) => {
-        if (!b.dataset.mode) b.dataset.mode = modes[i] || "classic";
-      });
-    });
-  };
-
-  // 3) تضمین وجود هم‌زمان دکمه‌های «پیش‌نمایش زنده» و «دانلود ZIP»
-  function extractBlocks(el) {
-    const blocks = [...el.querySelectorAll("pre code")];
-    if (blocks.length < 2) return null;
-    const defaults = ["index.html", "css/style.css", "js/app.js"];
-    return blocks.map((codeEl, idx) => {
-      const headText = codeEl.closest(".dana-code-block")?.querySelector(".dana-code-head span")?.textContent || "";
-      const match = headText.match(/(index\.html|style\.css|css\/style\.css|app\.js|js\/app\.js|[\w.-]+\.(?:html|css|js|json))/i);
-      return { name: match ? match[1] : (defaults[idx] || `file-${idx + 1}.txt`), content: codeEl.innerText || "" };
-    });
-  }
-
-  function openPreview(files) {
-    const modal = document.getElementById("preview-modal");
-    const iframe = document.getElementById("preview-iframe");
-    if (!modal || !iframe) return;
-    const html = files.find((f) => f.name.endsWith(".html"))?.content || "<div id='app'></div>";
-    const css = files.find((f) => f.name.endsWith(".css"))?.content || "";
-    const js = files.find((f) => f.name.endsWith(".js"))?.content || "";
-    let doc = html;
-    if (css) doc = doc.includes("</head>") ? doc.replace("</head>", `<style>${css}</style></head>`) : `<style>${css}</style>${doc}`;
-    if (js) doc = doc.includes("</body>") ? doc.replace("</body>", `<script>${js}<\/script></body>`) : `${doc}<script>${js}<\/script>`;
-    iframe.srcdoc = doc;
-    modal.classList.remove("hidden");
-    modal.classList.add("flex");
-    modal.style.display = "flex";
-  }
-
-  function ensurePreviewAndZipButtons() {
-    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
-      const files = extractBlocks(el);
-      if (!files) return;
-
-      let bar = el.querySelector(".dana-step1-bar, .dana-step3-bar");
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.className = "dana-step3-bar flex flex-wrap gap-1.5 my-2";
-        el.prepend(bar);
-      }
-
-      if (!bar.querySelector('[data-dana-preview="1"]')) {
-        const pBtn = document.createElement("button");
-        pBtn.type = "button";
-        pBtn.dataset.danaPreview = "1";
-        pBtn.className = "dana-step1-btn";
-        pBtn.textContent = "▶ پیش‌نمایش زنده";
-        pBtn.onclick = () => openPreview(files);
-        bar.prepend(pBtn);
-      }
-
-      if (window.JSZip && !bar.querySelector('[data-dana-zip="1"]') && !bar.textContent.includes("ZIP")) {
-        const zBtn = document.createElement("button");
-        zBtn.type = "button";
-        zBtn.dataset.danaZip = "1";
-        zBtn.className = "dana-step1-btn";
-        zBtn.textContent = `📦 دانلود ZIP (${files.length} فایل)`;
-        zBtn.onclick = async () => {
-          const zip = new window.JSZip();
-          files.forEach((f) => zip.file(f.name, f.content));
-          const blob = await zip.generateAsync({ type: "blob" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "dana-multi-app.zip";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          window.showToast?.("فایل ZIP آماده شد.");
-        };
-        bar.appendChild(zBtn);
-      }
-    });
-  }
-
-  // همگام‌سازی فاز نقطه‌چین با حالت انتخاب‌شده کاربر
-  const syncDotPhase = () => {
-    const modeLabel = (document.getElementById("mode-label")?.textContent || "Fast").trim().toLowerCase();
-    const activeTab = document.getElementById("tab-image") && !document.getElementById("tab-image").classList.contains("hidden");
-    const phase = activeTab ? "image" : modeLabel.includes("build") ? "build" : modeLabel.includes("expert") ? "expert" : "fast";
-    document.querySelectorAll(".dana-dots").forEach((d) => {
-      d.dataset.danaPhase = phase;
-    });
-  };
-
-  const runAll = () => {
-    tagWatermarkButtons();
-    ensurePreviewAndZipButtons();
-    syncDotPhase();
-  };
-
-  const obs = new MutationObserver(runAll);
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-    runAll();
-  }
-  setInterval(syncDotPhase, 1000);
-})();
-
-;(() => {
-  if (window.__danaStep4Ui) return;
-  window.__danaStep4Ui = true;
-
-  // 1) حذف کامل کادر سیاه واترمارک + استایل لایت‌باکس و دکمه قرمز حذف زیر پیام کاربر
-  const style = document.createElement("style");
-  style.id = "dana-step4-style";
-  style.textContent = `
-    .dana-wm-tag,
-    .dana-wm-classic,
-    .dana-wm-neon,
-    .dana-wm-minimal,
-    .dana-img-watermark,
-    .dana-wm-badge,
-    [class*="watermark"],
-    [data-dana-wm] {
-      background: none !important;
-      background-color: transparent !important;
-      background-image: none !important;
-      border: none !important;
-      box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      padding: 0 3px !important;
-      border-radius: 0 !important;
-      color: rgba(255, 255, 255, 0.94) !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.6px !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.85) !important;
-    }
-
-    /* نمایش کامل تصویر با یک کلیک */
-    #dana-lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 100005;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(2, 6, 23, 0.92);
-      backdrop-filter: blur(8px);
-      padding: 16px;
-    }
-    #dana-lightbox.open { display: flex; }
-    #dana-lightbox-inner {
-      position: relative;
-      max-width: 96vw;
-      max-height: 92vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    #dana-lightbox-img {
-      max-width: 100%;
-      max-height: 82vh;
-      border-radius: 16px;
-      object-fit: contain;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-    }
-    #dana-lightbox-close {
-      position: absolute;
-      top: -12px;
-      left: -12px;
-      width: 36px;
-      height: 36px;
-      border-radius: 9999px;
-      background: rgba(225, 29, 72, 0.95);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      font-size: 18px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* کادر قرمز حذف زیر پیام درخواست‌کننده */
-    .dana-user-del-wrap {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 8px;
-    }
-    .dana-user-del-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #fecdd3;
-      background: rgba(190, 18, 60, 0.22);
-      border: 1.5px solid rgba(244, 63, 94, 0.85);
-      cursor: pointer;
-    }
-    .dana-user-del-btn:hover {
-      background: rgba(225, 29, 72, 0.38);
-    }
-  `;
-  document.head?.appendChild(style);
-
-  // ساخت مودال لایت‌باکس در صورت نبود
   function ensureLightbox() {
-    if (document.getElementById("dana-lightbox")) return;
+    if (document.getElementById("dana-lightbox-v2")) return;
     const box = document.createElement("div");
-    box.id = "dana-lightbox";
+    box.id = "dana-lightbox-v2";
     box.innerHTML = `
-      <div id="dana-lightbox-inner">
-        <button id="dana-lightbox-close" type="button" aria-label="بستن">×</button>
-        <img id="dana-lightbox-img" alt="نمایش کامل تصویر" />
-        <a id="dana-lightbox-dl" download="dana-ai-image.png" target="_blank" rel="noopener" class="px-4 py-1.5 rounded-xl bg-emerald-600/30 border border-emerald-400/50 text-emerald-100 text-xs font-semibold">دانلود تصویر کامل</a>
+      <button type="button" class="dana-lb-close" aria-label="بستن">×</button>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;max-width:96vw;">
+        <img alt="نمایش کامل تصویر" />
+        <a download="dana-ai-image.png" target="_blank" rel="noopener" style="padding:7px 16px;border-radius:12px;background:rgba(16,185,129,.25);border:1px solid rgba(52,211,153,.5);color:#d1fae5;font-size:12px;font-weight:700;">دانلود تصویر کامل</a>
       </div>
     `;
     const close = () => box.classList.remove("open");
     box.addEventListener("click", (e) => {
-      if (e.target === box || e.target?.id === "dana-lightbox-close") close();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") close();
+      if (e.target === box || e.target.closest(".dana-lb-close")) close();
     });
     document.body?.appendChild(box);
   }
 
-  function openLightbox(src) {
+  function openLb(src) {
     if (!src) return;
     ensureLightbox();
-    const box = document.getElementById("dana-lightbox");
-    const img = document.getElementById("dana-lightbox-img");
-    const dl = document.getElementById("dana-lightbox-dl");
+    const box = document.getElementById("dana-lightbox-v2");
+    const img = box?.querySelector("img");
+    const dl = box?.querySelector("a");
     if (!box || !img) return;
     img.src = src;
     if (dl) dl.href = src;
     box.classList.add("open");
   }
 
-  // اتصال کلیک تمام‌صفحه به تصاویر تولیدشده
-  function bindFullImageClick() {
-    document.querySelectorAll("img").forEach((img) => {
-      if (img.id === "dana-lightbox-img" || img.dataset.danaLbBound === "1") return;
-      const src = img.currentSrc || img.src || "";
-      if (!src || img.closest("#empty-hero")) return;
-      img.dataset.danaLbBound = "1";
-      img.style.cursor = "zoom-in";
-      img.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        openLightbox(img.currentSrc || img.src);
-      });
-    });
-  }
-
-  // افزودن کادر قرمز حذف زیر پیام درخواست‌کننده
-  function attachUserDeleteBox() {
-    document.querySelectorAll('[data-role="user"]').forEach((msgEl) => {
-      if (msgEl.dataset.danaDelReady === "1") return;
-      msgEl.dataset.danaDelReady = "1";
-
-      const wrap = document.createElement("div");
-      wrap.className = "dana-user-del-wrap";
-
+  function syncUserDeleteInline() {
+    document.querySelectorAll('[data-role="user"], .dana-user-bubble').forEach((msg) => {
+      if (msg.querySelector(".dana-del-inline-btn")) return;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "dana-user-del-btn";
-      btn.innerHTML = '<span>🗑</span><span>حذف</span>';
+      btn.className = "dana-del-inline-btn";
+      btn.textContent = "🗑 حذف";
       btn.onclick = (e) => {
         e.stopPropagation();
-        const next = msgEl.nextElementSibling;
-        if (next && next.dataset?.role === "assistant") {
-          next.remove();
-        }
-        msgEl.remove();
+        const next = msg.nextElementSibling;
+        if (next && !next.matches('[data-role="user"], .dana-user-bubble')) next.remove();
+        msg.remove();
         window.showToast?.("پیام حذف شد.");
       };
-
-      wrap.appendChild(btn);
-      msgEl.appendChild(wrap);
+      const actionBar = [...msg.querySelectorAll("div, span")].find(
+        (d) => d.children.length >= 2 && /کپی/.test(d.textContent || "")
+      );
+      if (actionBar) {
+        actionBar.appendChild(btn);
+      } else {
+        msg.appendChild(btn);
+      }
     });
   }
 
-  // پاک‌سازی مجدد پس‌زمینه‌های ناخواسته روی برچسب‌های Dana ai
-  function cleanWatermarks() {
-    document.querySelectorAll(".dana-wm-tag, .dana-img-watermark, .dana-wm-badge").forEach((el) => {
-      el.style.background = "none";
-      el.style.backgroundColor = "transparent";
-      el.style.border = "none";
-      el.style.boxShadow = "none";
+  function upgradeImagesAndClicks() {
+    document.querySelectorAll("img").forEach((img) => {
+      if (img.closest("#dana-lightbox-v2") || img.closest("#empty-hero")) return;
+      const src = img.currentSrc || img.src || "";
+      if (/pollinations.ai/i.test(src) && !img.dataset.danaHq) {
+        img.dataset.danaHq = "1";
+        try {
+          const u = new URL(src);
+          if (Number(u.searchParams.get("width") || 0) < 1024) u.searchParams.set("width", "1280");
+          if (Number(u.searchParams.get("height") || 0) < 1024) u.searchParams.set("height", "1280");
+          u.searchParams.set("enhance", "true");
+          img.src = u.toString();
+        } catch {}
+      }
+      if (img.dataset.danaLbV2 !== "1") {
+        img.dataset.danaLbV2 = "1";
+        img.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openLb(img.currentSrc || img.src);
+        }, true);
+      }
+      // اطمینان از وجود برچسب بدون کادر Dana ai روی کارت عکس
+      const wrap = img.closest(".dana-wm-frame, .dana-img-wrap") || img.parentElement;
+      if (wrap && /pollinations.ai/i.test(img.currentSrc || img.src || "")) {
+        wrap.querySelectorAll(".dana-wm-tag, .dana-img-watermark, .dana-wm-badge").forEach((t, i) => {
+          if (i > 0) t.remove();
+          else t.textContent = "Dana ai";
+        });
+      }
+    });
+  }
+
+  function ensurePreviewAndZip() {
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      const blocks = [...el.querySelectorAll("pre code")];
+      if (blocks.length < 2) return;
+      let bar = el.querySelector(".dana-step1-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "dana-step1-bar";
+        el.prepend(bar);
+      }
+      if (!bar.querySelector("[data-prev]")) {
+        const p = document.createElement("button");
+        p.type = "button";
+        p.dataset.prev = "1";
+        p.className = "dana-step1-btn";
+        p.textContent = "▶ پیش‌نمایش زنده";
+        p.onclick = () => {
+          const modal = document.getElementById("preview-modal");
+          const iframe = document.getElementById("preview-iframe");
+          if (!modal || !iframe) return;
+          const html = blocks[0]?.innerText || "<div id='app'></div>";
+          const css = blocks[1]?.innerText || "";
+          const js = blocks[2]?.innerText || "";
+          let doc = html;
+          if (css) doc = doc.includes("</head>") ? doc.replace("</head>", "<style>" + css + "</style></head>") : "<style>" + css + "</style>" + doc;
+          if (js) doc = doc.includes("</body>") ? doc.replace("</body>", "<script>" + js + "<\/script></body>") : doc + "<script>" + js + "<\/script>";
+          iframe.srcdoc = doc;
+          modal.classList.remove("hidden");
+          modal.style.display = "flex";
+        };
+        bar.prepend(p);
+      }
+      if (window.JSZip && !bar.querySelector("[data-zip]") && !/ZIP/i.test(bar.textContent || "")) {
+        const z = document.createElement("button");
+        z.type = "button";
+        z.dataset.zip = "1";
+        z.className = "dana-step1-btn";
+        z.textContent = "📦 دانلود ZIP (" + blocks.length + " فایل)";
+        z.onclick = async () => {
+          const zip = new window.JSZip();
+          const names = ["index.html", "css/style.css", "js/app.js"];
+          blocks.forEach((c, i) => zip.file(names[i] || "file-" + (i + 1) + ".txt", c.innerText || ""));
+          const blob = await zip.generateAsync({ type: "blob" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "dana-multi-app.zip";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        };
+        bar.appendChild(z);
+      }
     });
   }
 
   const run = () => {
     ensureLightbox();
-    bindFullImageClick();
-    attachUserDeleteBox();
-    cleanWatermarks();
+    syncUserDeleteInline();
+    upgradeImagesAndClicks();
+    ensurePreviewAndZip();
   };
-
-  const obs = new MutationObserver(run);
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-    run();
-  }
-})();
-
-;(() => {
-  if (window.__danaStep4FixAndMusic) return;
-  window.__danaStep4FixAndMusic = true;
-
-  // 1) حذف قطعی هر کادر/پس‌زمینه روی متن واترمارک Dana ai
-  const fixStyle = document.createElement("style");
-  fixStyle.id = "dana-wm-unbox-final";
-  fixStyle.textContent = `
-    .dana-wm-frame span,
-    .dana-wm-box span,
-    .dana-img-wrap span,
-    [class*="watermark"],
-    [class*="wm-"] {
-      background: none !important;
-      background-color: transparent !important;
-      background-image: none !important;
-      border: 0 !important;
-      border-color: transparent !important;
-      box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      padding: 0 !important;
-      color: rgba(255, 255, 255, 0.96) !important;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.98), 0 0 10px rgba(0,0,0,0.9) !important;
-    }
-    .dana-user-del-row {
-      display: flex !important;
-      justify-content: flex-end !important;
-      margin-top: 8px !important;
-    }
-    .dana-user-del-btn {
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 6px !important;
-      padding: 5px 12px !important;
-      border-radius: 10px !important;
-      font-size: 11px !important;
-      font-weight: 700 !important;
-      color: #fecdd3 !important;
-      background: rgba(190, 18, 60, 0.25) !important;
-      border: 1.5px solid #f43f5e !important;
-      cursor: pointer !important;
-    }
-    .dana-preset-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 8px 0;
-    }
-    .dana-preset-btn {
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: 700;
-      background: rgba(56, 189, 248, 0.16);
-      color: #e0f2fe;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      cursor: pointer;
-    }
-  `;
-  document.head?.appendChild(fixStyle);
-
-  // 2) اطمینان از وجود دکمه قرمز حذف زیر هر پیام کاربر (حتی اگر data-role ست نشده باشد)
-  function ensureUserDeleteButtons() {
-    const bubbles = document.querySelectorAll('[data-role="user"], .dana-user-bubble');
-    bubbles.forEach((el) => {
-      if (el.querySelector(".dana-user-del-row")) return;
-      const row = document.createElement("div");
-      row.className = "dana-user-del-row";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "dana-user-del-btn";
-      btn.textContent = "🗑 حذف";
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const next = el.nextElementSibling;
-        if (next && !next.matches('[data-role="user"], .dana-user-bubble')) {
-          next.remove();
-        }
-        el.remove();
-        window.showToast?.("پیام حذف شد.");
-      };
-      row.appendChild(btn);
-      el.appendChild(row);
-    });
-  }
-
-  // 3) قدم ۴: Presetهای آماده استودیو موزیک (Lo-Fi, Ambient, Synth Bass)
-  function initMusicPresets() {
-    const tabMusic = document.getElementById("tab-music");
-    if (!tabMusic || document.getElementById("dana-music-presets")) return;
-
-    const presets = [
-      { label: "🎹 Lo-Fi", prompt: "آرام، پیانو لوفای، گرم، ۶ ثانیه", rate: "0.92", bass: "6" },
-      { label: "🌌 Ambient", prompt: "فضایی، آمبینت، پد نرم، ۶ ثانیه", rate: "0.85", bass: "3" },
-      { label: "🔊 Synth Bass", prompt: "باس سینث، ریتمیک، مدرن، ۶ ثانیه", rate: "1.05", bass: "10" }
-    ];
-
-    const wrap = document.createElement("div");
-    wrap.id = "dana-music-presets";
-    wrap.className = "dana-preset-row";
-
-    presets.forEach((p) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "dana-preset-btn";
-      btn.textContent = p.label;
-      btn.onclick = () => {
-        const promptInp = document.getElementById("music-prompt");
-        const rateInp = document.getElementById("remix-rate");
-        const bassInp = document.getElementById("remix-bass");
-        if (promptInp) promptInp.value = p.prompt;
-        if (rateInp) {
-          rateInp.value = p.rate;
-          window.lblRate?.();
-        }
-        if (bassInp) {
-          bassInp.value = p.bass;
-          window.lblBass?.();
-        }
-        document.getElementById("dana-gen-music-btn")?.click();
-        window.showToast?.("پریست " + p.label + " اعمال شد.");
-      };
-      wrap.appendChild(btn);
-    });
-
-    tabMusic.prepend(wrap);
-  }
-
-  const run = () => {
-    ensureUserDeleteButtons();
-    initMusicPresets();
-  };
-
   const obs = new MutationObserver(run);
   if (document.body) {
     obs.observe(document.body, { childList: true, subtree: true });
