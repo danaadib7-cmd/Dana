@@ -918,3 +918,16 @@ if (typeof window[name] !== "function") {
   };
   for(const[k,v]of Object.entries(h))window[k]=v;
 })();
+
+;(() => {
+  const setOpen=(id,o)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden",!o);if(o)el.classList.add("flex");else el.classList.remove("flex");};
+  window.openHistoryDrawer=()=>setOpen("history-drawer",true);
+  window.closeHistoryDrawer=()=>setOpen("history-drawer",false);
+  window.openModesSheet=()=>setOpen("mode-sheet",true);
+  window.closeModesSheet=()=>setOpen("mode-sheet",false);
+  window.handleBrandTap=()=>window.scrollTo({top:0,behavior:"smooth"});
+  window.togglePrivateMode=()=>{const on=document.body.classList.toggle("private-mode");const l=document.getElementById("private-label");if(l)l.textContent=on?"عمومی":"خصوصی";};
+  window.clearAttachment=()=>{const f=document.getElementById("file-input");if(f)f.value="";const p=document.getElementById("attachment-pill");if(p)p.classList.add("hidden");};
+  window.startNewChat=()=>{const m=document.getElementById("messages-container");if(m)m.innerHTML="";const h=document.getElementById("empty-hero");if(h)h.classList.remove("hidden");const i=document.getElementById("chat-input");if(i){i.value="";i.focus();}};
+  window.switchTab=(t)=>{for(const x of["chat","terminal","image","music","settings"]){const el=document.getElementById("tab-"+x);if(el)el.classList.toggle("hidden",x!==t);}};
+})();
