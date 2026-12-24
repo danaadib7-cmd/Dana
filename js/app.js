@@ -2067,3 +2067,205 @@
   }
   setInterval(syncDotPhase, 1000);
 })();
+
+;(() => {
+  if (window.__danaStep4Ui) return;
+  window.__danaStep4Ui = true;
+
+  // 1) حذف کامل کادر سیاه واترمارک + استایل لایت‌باکس و دکمه قرمز حذف زیر پیام کاربر
+  const style = document.createElement("style");
+  style.id = "dana-step4-style";
+  style.textContent = `
+    .dana-wm-tag,
+    .dana-wm-classic,
+    .dana-wm-neon,
+    .dana-wm-minimal,
+    .dana-img-watermark,
+    .dana-wm-badge,
+    [class*="watermark"],
+    [data-dana-wm] {
+      background: none !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 3px !important;
+      border-radius: 0 !important;
+      color: rgba(255, 255, 255, 0.94) !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.6px !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    /* نمایش کامل تصویر با یک کلیک */
+    #dana-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100005;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 6, 23, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 16px;
+    }
+    #dana-lightbox.open { display: flex; }
+    #dana-lightbox-inner {
+      position: relative;
+      max-width: 96vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #dana-lightbox-img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 16px;
+      object-fit: contain;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    #dana-lightbox-close {
+      position: absolute;
+      top: -12px;
+      left: -12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: rgba(225, 29, 72, 0.95);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* کادر قرمز حذف زیر پیام درخواست‌کننده */
+    .dana-user-del-wrap {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+    .dana-user-del-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fecdd3;
+      background: rgba(190, 18, 60, 0.22);
+      border: 1.5px solid rgba(244, 63, 94, 0.85);
+      cursor: pointer;
+    }
+    .dana-user-del-btn:hover {
+      background: rgba(225, 29, 72, 0.38);
+    }
+  `;
+  document.head?.appendChild(style);
+
+  // ساخت مودال لایت‌باکس در صورت نبود
+  function ensureLightbox() {
+    if (document.getElementById("dana-lightbox")) return;
+    const box = document.createElement("div");
+    box.id = "dana-lightbox";
+    box.innerHTML = `
+      <div id="dana-lightbox-inner">
+        <button id="dana-lightbox-close" type="button" aria-label="بستن">×</button>
+        <img id="dana-lightbox-img" alt="نمایش کامل تصویر" />
+        <a id="dana-lightbox-dl" download="dana-ai-image.png" target="_blank" rel="noopener" class="px-4 py-1.5 rounded-xl bg-emerald-600/30 border border-emerald-400/50 text-emerald-100 text-xs font-semibold">دانلود تصویر کامل</a>
+      </div>
+    `;
+    const close = () => box.classList.remove("open");
+    box.addEventListener("click", (e) => {
+      if (e.target === box || e.target?.id === "dana-lightbox-close") close();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close();
+    });
+    document.body?.appendChild(box);
+  }
+
+  function openLightbox(src) {
+    if (!src) return;
+    ensureLightbox();
+    const box = document.getElementById("dana-lightbox");
+    const img = document.getElementById("dana-lightbox-img");
+    const dl = document.getElementById("dana-lightbox-dl");
+    if (!box || !img) return;
+    img.src = src;
+    if (dl) dl.href = src;
+    box.classList.add("open");
+  }
+
+  // اتصال کلیک تمام‌صفحه به تصاویر تولیدشده
+  function bindFullImageClick() {
+    document.querySelectorAll("img").forEach((img) => {
+      if (img.id === "dana-lightbox-img" || img.dataset.danaLbBound === "1") return;
+      const src = img.currentSrc || img.src || "";
+      if (!src || img.closest("#empty-hero")) return;
+      img.dataset.danaLbBound = "1";
+      img.style.cursor = "zoom-in";
+      img.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openLightbox(img.currentSrc || img.src);
+      });
+    });
+  }
+
+  // افزودن کادر قرمز حذف زیر پیام درخواست‌کننده
+  function attachUserDeleteBox() {
+    document.querySelectorAll('[data-role="user"]').forEach((msgEl) => {
+      if (msgEl.dataset.danaDelReady === "1") return;
+      msgEl.dataset.danaDelReady = "1";
+
+      const wrap = document.createElement("div");
+      wrap.className = "dana-user-del-wrap";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dana-user-del-btn";
+      btn.innerHTML = '<span>🗑</span><span>حذف</span>';
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const next = msgEl.nextElementSibling;
+        if (next && next.dataset?.role === "assistant") {
+          next.remove();
+        }
+        msgEl.remove();
+        window.showToast?.("پیام حذف شد.");
+      };
+
+      wrap.appendChild(btn);
+      msgEl.appendChild(wrap);
+    });
+  }
+
+  // پاک‌سازی مجدد پس‌زمینه‌های ناخواسته روی برچسب‌های Dana ai
+  function cleanWatermarks() {
+    document.querySelectorAll(".dana-wm-tag, .dana-img-watermark, .dana-wm-badge").forEach((el) => {
+      el.style.background = "none";
+      el.style.backgroundColor = "transparent";
+      el.style.border = "none";
+      el.style.boxShadow = "none";
+    });
+  }
+
+  const run = () => {
+    ensureLightbox();
+    bindFullImageClick();
+    attachUserDeleteBox();
+    cleanWatermarks();
+  };
+
+  const obs = new MutationObserver(run);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    run();
+  }
+})();
