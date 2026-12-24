@@ -37,6 +37,7 @@
 
   function getLS(k) {
     try { return localStorage.getItem(k) || ""; } catch { return ""; }
+  }
 
   function setLS(k, v) {
     try { localStorage.setItem(k, v); } catch {}
@@ -672,7 +673,7 @@
 
   window.generateImage = async () => {
     const promptEl = $("image-prompt") || $("chat-input");
-    const ratioEl = $("image-ratio");
+    const ratioEl = $("img-ratio") || $("image-ratio");
     const outEl = $("image-result") || $("tab-image");
     const rawPrompt = (promptEl?.value || "").trim();
     if (!rawPrompt) { showToast("ابتدا توضیح تصویر را بنویس."); return; }
@@ -728,7 +729,7 @@
     appendMsg("user", raw || pendingAttachment.name, false, true);
     state.history.push({ role: "user", text: prompt });
     saveHistory();
-    window.clearAttachment();
+    window.clearAttachment?.();
     if (inp) inp.value = "";
     const botEl = appendMsg("assistant", "", true, false);
     $("send-btn")?.classList.add("hidden");
@@ -753,7 +754,7 @@
           <div class="space-y-2">
             <div class="dana-img-status text-xs text-cyan-200/90">تصویر در حال ساخت است...</div>
             <div class="dana-img-wrap">
-              <img src="${finalImgUrl}" alt="${imagePrompt}" class="w-full rounded-2xl border border-white/15" loading="eager"
+              <img src="${finalImgUrl}" alt="${escapeHtml(imagePrompt)}" class="w-full rounded-2xl border border-white/15" loading="eager"
                 onload="this.closest('.space-y-2')?.querySelector('.dana-img-status')?.remove();"
               />
               <span class="dana-img-watermark">Dana ai</span>
@@ -862,7 +863,7 @@
         window.location.reload();
       });
 
-      navigator.serviceWorker.register("./sw.js").then((reg) => {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
         swRegistration = reg;
         reg.update().catch(() => {});
         if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
@@ -879,5 +880,4 @@
       }).catch(() => {});
     }
   });
-}
-});
+})();
