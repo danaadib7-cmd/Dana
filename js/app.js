@@ -1245,3 +1245,167 @@
     }
   });
 })();
+;(() => {
+  if (window.__danaPatchV2) return;
+  window.__danaPatchV2 = true;
+
+  const style = document.createElement("style");
+  style.id = "dana-patch-v2-style";
+  style.textContent = `
+    .dana-img-wrap { position: relative !important; display: block !important; overflow: hidden !important; border-radius: 16px !important; }
+    .dana-img-wrap img { display: block !important; width: 100% !important; height: auto !important; }
+    .dana-img-watermark {
+      position: absolute !important; right: 10px !important; bottom: 10px !important; left: auto !important; top: auto !important;
+      z-index: 20 !important; background: rgba(2, 6, 23, 0.92) !important; color: #f8fafc !important;
+      border: 1px solid rgba(56, 189, 248, 0.65) !important; padding: 4px 12px !important;
+      border-radius: 999px !important; font-size: 12px !important; font-weight: 800 !important; pointer-events: none !important;
+    }
+  `;
+  document.head.appendChild(style);
+
+  // تبدیل لینک‌های خام pollinations در پیام‌ها به کارت تصویر با واترمارک Dana ai
+  const upgradePollinationsLinks = () => {
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      if (el.dataset.danaImgUpgraded === "1") return;
+      const txt = (el.dataset.rawText || el.textContent || "").trim();
+      const match = txt.match(/https:\/\/image\.pollinations\.ai\/prompt\/[^\s"'<>]+/i);
+      if (!match) return;
+      const url = match[0];
+      el.dataset.danaImgUpgraded = "1";
+      el.innerHTML = `
+        <div class="space-y-2">
+          <div class="dana-img-wrap">
+            <img src="${url}" alt="Dana ai image" loading="eager" />
+            <span class="dana-img-watermark">Dana ai</span>
+          </div>
+          <a href="${url}" target="_blank" rel="noopener" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a>
+        </div>
+      `;
+    });
+  };
+
+  // بازیابی / تنظیم سریع رمز ادمین در کنسول یا با کلید کمکی
+  window.danaResetAdminPin = (newPin = "admin") => {
+    try {
+      localStorage.setItem("dana_owner_pin", String(newPin));
+      localStorage.setItem("dana_is_owner", "1");
+    } catch {}
+    window.showToast?.("رمز ادمین روی «" + newPin + "» تنظیم و حالت ادمین فعال شد.");
+    setTimeout(() => location.reload(), 600);
+  };
+
+  // ارتقای اکشن ساخت اپ به حالت چندفایله
+  const origQuickAction = window.quickAction;
+  window.quickAction = (kind) => {
+    if (kind === "app") {
+      window.setModel?.("gemini", "gemini-3.8-flash", "Build");
+      const inp = document.getElementById("chat-input");
+      if (inp) {
+        inp.value = "یک اپ چندفایله کامل (index.html، css/style.css و js/app.js) با کد جداگانه هر فایل و توضیح کوتاه بساز برای: ";
+        inp.focus();
+      }
+      return;
+    }
+    if (typeof origQuickAction === "function") origQuickAction(kind);
+  };
+
+  const obs = new MutationObserver(() => upgradePollinationsLinks());
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    upgradePollinationsLinks();
+  }
+})();
+ ;(() => {
+  if (window.__danaSixDotsPatch) return;
+  window.__danaSixDotsPatch = true;
+
+  const states = [
+    "dana-dot-state-0", // موج عمودی
+    "dana-dot-state-1", // چرخش گروهی
+    "dana-dot-state-2", // نبض و بزرگ‌شدن
+    "dana-dot-state-3", // پرش متناوب
+    "dana-dot-state-4", // باز و بسته شدن افقی
+    "dana-dot-state-5"  // درخشش و جابه‌جایی رنگی
+  ];
+
+  const style = document.createElement("style");
+  style.id = "dana-six-dots-style";
+  style.textContent = `
+    .dana-dots {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      padding: 6px 8px !important;
+      transition: transform 0.35s ease, gap 0.35s ease;
+    }
+    .dana-dots span {
+      width: 9px !important;
+      height: 9px !important;
+      border-radius: 9999px !important;
+      display: inline-block !important;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+    .dana-dots span:nth-child(1) { background: #34d399 !important; }
+    .dana-dots span:nth-child(2) { background: #38bdf8 !important; }
+    .dana-dots span:nth-child(3) { background: #a78bfa !important; }
+
+    /* حالت 1: موج عمودی */
+    .dana-dots.dana-dot-state-0 span { animation: danaS0 1.1s infinite ease-in-out; }
+    .dana-dots.dana-dot-state-0 span:nth-child(2) { animation-delay: 0.16s; }
+    .dana-dots.dana-dot-state-0 span:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes danaS0 { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+    /* حالت 2: چرخش گروهی */
+    .dana-dots.dana-dot-state-1 { animation: danaS1 1.4s infinite cubic-bezier(0.4,0,0.2,1); }
+    @keyframes danaS1 { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+
+    /* حالت 3: نبض و بزرگ‌شدن */
+    .dana-dots.dana-dot-state-2 span { animation: danaS2 1s infinite ease-in-out; }
+    .dana-dots.dana-dot-state-2 span:nth-child(2) { animation-delay: 0.2s; }
+    .dana-dots.dana-dot-state-2 span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes danaS2 { 0%,100%{transform:scale(0.75);opacity:0.65} 50%{transform:scale(1.45);opacity:1} }
+
+    /* حالت 4: پرش متناوب */
+    .dana-dots.dana-dot-state-3 span:nth-child(odd) { animation: danaS3a 0.9s infinite ease-in-out; }
+    .dana-dots.dana-dot-state-3 span:nth-child(even) { animation: danaS3b 0.9s infinite ease-in-out; }
+    @keyframes danaS3a { 0%,100%{transform:translateY(-5px)} 50%{transform:translateY(5px)} }
+    @keyframes danaS3b { 0%,100%{transform:translateY(5px)} 50%{transform:translateY(-5px)} }
+
+    /* حالت 5: باز و بسته شدن افقی */
+    .dana-dots.dana-dot-state-4 { gap: 16px !important; }
+    .dana-dots.dana-dot-state-4 span { animation: danaS4 1.1s infinite ease-in-out; }
+    @keyframes danaS4 { 0%,100%{transform:scaleX(1)} 50%{transform:scaleX(1.55)} }
+
+    /* حالت 6: درخشش و هاله رنگی */
+    .dana-dots.dana-dot-state-5 span {
+      animation: danaS5 1.2s infinite alternate ease-in-out;
+      box-shadow: 0 0 12px currentColor;
+    }
+    .dana-dots.dana-dot-state-5 span:nth-child(1) { color: #34d399; }
+    .dana-dots.dana-dot-state-5 span:nth-child(2) { color: #38bdf8; animation-delay: 0.2s; }
+    .dana-dots.dana-dot-state-5 span:nth-child(3) { color: #a78bfa; animation-delay: 0.4s; }
+    @keyframes danaS5 { 0%{transform:translateY(0) scale(0.9)} 100%{transform:translateY(-6px) scale(1.25)} }
+  `;
+  document.head.appendChild(style);
+
+  let idx = 0;
+  const cycleDots = () => {
+    const dotsList = document.querySelectorAll(".dana-dots");
+    if (!dotsList.length) return;
+    const nextClass = states[idx % states.length];
+    dotsList.forEach((el) => {
+      states.forEach((c) => el.classList.remove(c));
+      el.classList.add(nextClass);
+      el.dataset.stateIndex = String((idx % states.length) + 1);
+    });
+    idx += 1;
+  };
+
+  const obs = new MutationObserver(() => cycleDots());
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    cycleDots();
+  }
+  setInterval(cycleDots, 1800);
+})();
+ 
