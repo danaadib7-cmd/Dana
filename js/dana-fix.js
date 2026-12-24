@@ -271,3 +271,51 @@
   setTimeout(repairChromeUi, 300);
   setInterval(repairChromeUi, 8000);
 })();
+// === DANA_SAFE_GLOBALS_V82 ===
+(() => {
+  const DEFAULT_WORKER = "https://dana-ai.dlrba.workers.dev";
+  if (typeof window.sendMessage !== "function") {
+    window.sendMessage = async function fallbackSendMessage() {
+      const input =
+        document.getElementById("prompt-input") ||
+        document.querySelector("textarea") ||
+        document.querySelector("input");
+      const textVal = (input && input.value ? input.value : "").trim();
+      if (!textVal) return;
+
+      const box =
+        document.getElementById("messages") ||
+        document.querySelector("[data-messages]") ||
+        document.querySelector("main") ||
+        document.body;
+
+      const userDiv = document.createElement("div");
+      userDiv.style.cssText =
+        "margin:8px;padding:10px 12px;border-radius:12px;background:#164e63;color:#ecfeff;white-space:pre-wrap;";
+      userDiv.textContent = textVal;
+      box.appendChild(userDiv);
+      if (input) input.value = "";
+
+      const botDiv = document.createElement("div");
+      botDiv.style.cssText =
+        "margin:8px;padding:10px 12px;border-radius:12px;background:#1f2937;color:#f9fafb;white-space:pre-wrap;";
+      botDiv.textContent = "در حال دریافت پاسخ...";
+      box.appendChild(botDiv);
+
+      try {
+        const workerUrl = (localStorage.getItem("dana_worker_url") || DEFAULT_WORKER).replace(/\/+$/, "");
+        const res = await fetch(workerUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: textVal, stream: false, lang: "fa" })
+        });
+        const raw = await res.text();
+        botDiv.textContent = res.ok
+          ? (raw || "پاسخ خالی")
+          : ("خطای سرور (" + res.status + "): " + raw.slice(0, 200));
+      } catch (e) {
+        botDiv.textContent = "خطای شبکه/اتصال: " + (e && e.message ? e.message : e);
+      }
+    };
+  }
+})();
