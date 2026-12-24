@@ -287,5 +287,26 @@
 
 <script src="js/dana-app-builder.js" defer></script>
 <script src="js/dana-fix.js?v=v80" defer></script>
+
+<script id="dana-live-err-trap">
+(() => {
+  if (window.__danaErrTrap) return;
+  window.__danaErrTrap = true;
+  function showErr(msg) {
+    try {
+      let box = document.getElementById("dana-err-banner");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "dana-err-banner";
+        box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:8px 10px;border-radius:10px;font-size:11px;direction:ltr;text-align:left;max-height:110px;overflow:auto;";
+        document.body.appendChild(box);
+      }
+      box.textContent = String(msg).slice(0, 400);
+    } catch (_) {}
+  }
+  window.addEventListener("error", (e) => showErr("ERR: " + (e.message || "") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0)));
+  window.addEventListener("unhandledrejection", (e) => showErr("PROMISE: " + (e.reason && (e.reason.message || e.reason) || "reject")));
+})();
+</script>
 </body>
 </html>

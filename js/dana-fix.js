@@ -254,28 +254,12 @@
   window.__danaUiBridgeV78 = true;
 
   function repairChromeUi() {
-    const header = document.querySelector("header, .header, nav") || document.body.firstElementChild;
-    if (header) {
-      const circles = Array.from(header.querySelectorAll("div, span, button")).filter((el) => {
-        const r = el.getBoundingClientRect();
-        const cs = getComputedStyle(el);
-        return r.width > 8 && r.width < 34 && Math.abs(r.width - r.height) < 6 && cs.borderRadius.includes("50") || parseFloat(cs.borderRadius) >= 10;
-      }).slice(0, 3);
-      const palette = ["#22c55e", "#3b82f6", "#a855f7"];
-      circles.forEach((c, i) => {
-        c.style.background = palette[i];
-        c.style.opacity = "0.95";
-        c.style.borderColor = "transparent";
-      });
-    }
     const sendBtn = document.getElementById("send-btn");
     if (sendBtn && !sendBtn.dataset.danaBusyLock) {
       sendBtn.disabled = false;
-      sendBtn.style.background = "#06b6d4";
-      sendBtn.style.color = "#04131a";
-      sendBtn.style.fontWeight = "700";
-      sendBtn.style.opacity = "1";
+      sendBtn.removeAttribute("aria-disabled");
       sendBtn.style.pointerEvents = "auto";
+      sendBtn.style.opacity = "1";
     }
   }
 
