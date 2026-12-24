@@ -60,9 +60,11 @@
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (ev) => {
       if (ev.data && ev.data.type === "DANA_SW_UPDATED" && ev.data.version !== BUILD_TAG) {
-        manualCacheRepair(true);
-      }
-    });
+        if (!sessionStorage.getItem("dana_sw_reloaded_" + ev.data.version)) {
+          sessionStorage.setItem("dana_sw_reloaded_" + ev.data.version, "1");
+          manualCacheRepair(true);
+        }
+      });
     navigator.serviceWorker.register("./sw.js?v=" + BUILD_TAG, { updateViaCache: "none" }).catch(() => {});
   }
 })();

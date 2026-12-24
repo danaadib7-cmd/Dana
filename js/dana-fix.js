@@ -254,14 +254,20 @@
   window.__danaUiBridgeV78 = true;
 
   function repairChromeUi() {
-    document.querySelectorAll(".dana-dots, [class*=\"dots\"]").forEach((dots) => {
-      dots.classList.add("dana-dots");
-      if (!dots.dataset.state) dots.dataset.state = "idle";
-      if (dots.children.length < 3) {
-        dots.innerHTML = "<span></span><span></span><span></span>";
-      }
-    });
-
+    const header = document.querySelector("header, .header, nav") || document.body.firstElementChild;
+    if (header) {
+      const circles = Array.from(header.querySelectorAll("div, span, button")).filter((el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 8 && r.width < 34 && Math.abs(r.width - r.height) < 6 && cs.borderRadius.includes("50") || parseFloat(cs.borderRadius) >= 10;
+      }).slice(0, 3);
+      const palette = ["#22c55e", "#3b82f6", "#a855f7"];
+      circles.forEach((c, i) => {
+        c.style.background = palette[i];
+        c.style.opacity = "0.95";
+        c.style.borderColor = "transparent";
+      });
+    }
     const sendBtn = document.getElementById("send-btn");
     if (sendBtn && !sendBtn.dataset.danaBusyLock) {
       sendBtn.disabled = false;
@@ -279,5 +285,5 @@
     repairChromeUi();
   }
   setTimeout(repairChromeUi, 300);
-  setInterval(repairChromeUi, 2000);
+  setInterval(repairChromeUi, 8000);
 })();
