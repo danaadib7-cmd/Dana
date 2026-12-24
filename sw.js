@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "dana-ai-live-";
-const BUILD_TAG = "2026-12-24-v77";
+const BUILD_TAG = "2026-12-24-v80";
 const CACHE_NAME = CACHE_PREFIX + BUILD_TAG;
 
 self.addEventListener("install", (event) => {
