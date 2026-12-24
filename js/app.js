@@ -24,18 +24,22 @@
   let recognition = null;
   let isRecordingVoice = false;
   let swRegistration = null;
-  let lightboxKeyBound = false;
-  let isDeduping = false;
-
-  const $ = (id) => document.getElementById(id);
 
   function getLS(key) {
-    try { return localStorage.getItem(key) || ""; } catch { return ""; }
+    try {
+      return localStorage.getItem(key) || "";
+    } catch {
+      return "";
+    }
   }
 
   function setLS(key, value) {
-    try { localStorage.setItem(key, String(value ?? "")); } catch {}
+    try {
+      localStorage.setItem(key, String(value ?? ""));
+    } catch {}
   }
+
+  const $ = (id) => document.getElementById(id);
 
   function loadHistory() {
     try {
@@ -61,7 +65,7 @@
     history: loadHistory()
   };
 
-  // ---------- Pure non-recursive helpers ----------
+  // Pure non-recursive DOM visibility helper (never calls showToast/notify/toggleEl)
   function toggleEl(target, show, displayType = "flex") {
     const el = typeof target === "string" ? $(target) : target;
     if (!el) return;
@@ -74,6 +78,7 @@
     }
   }
 
+  // Pure non-recursive toast notification (never calls toggleEl/showToast/notify)
   function showToast(msg) {
     try {
       const old = document.querySelector(".dana-toast");
@@ -83,7 +88,9 @@
       el.textContent = String(msg ?? "");
       if (document.body) {
         document.body.appendChild(el);
-        setTimeout(() => { try { el.remove(); } catch {} }, 2200);
+        setTimeout(() => {
+          try { el.remove(); } catch {}
+        }, 2200);
       }
     } catch {}
   }
@@ -101,471 +108,6 @@
     if (!state.privateMode) {
       setLS(STORAGE.history, JSON.stringify(state.history.slice(-40)));
     }
-  }
-
-  // ---------- Styles ----------
-  function injectAmbientStyles() {
-    if (document.getElementById("dana-ambient-style") || !document.head) return;
-    const st = document.createElement("style");
-    st.id = "dana-ambient-style";
-    st.textContent = `
-      #quick-chips { display: none !important; }
-      header button, header a, nav button, nav a, #mode-pill { color: #f8fafc !important; opacity: 1 !important; }
-      #send-btn {
-        background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(255,255,255,0.28) !important;
-        box-shadow: 0 6px 22px rgba(16,185,129,0.32) !important;
-        border-radius: 9999px !important;
-        opacity: 1 !important;
-      }
-      .dana-user-bubble, [data-role="user"] {
-        background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.16)) !important;
-        border-color: rgba(196, 181, 253, 0.45) !important;
-        color: #f5f3ff !important;
-      }
-      .dana-dots {
-        display: inline-flex; align-items: center; gap: 7px; padding: 6px 4px;
-        animation: danaGroupOrbit 2.4s infinite ease-in-out; transform-origin: center center;
-      }
-      .dana-dots span { width: 9px; height: 9px; border-radius: 9999px; animation: danaWave 1.2s infinite ease-in-out; }
-      .dana-dots span:nth-child(1) { background: #34d399; animation-delay: 0s; }
-      .dana-dots span:nth-child(2) { background: #38bdf8; animation-delay: 0.18s; }
-      .dana-dots span:nth-child(3) { background: #a78bfa; animation-delay: 0.36s; }
-      @keyframes danaWave { 0%, 100% { transform: translateY(0) scale(0.9); opacity: 0.7; } 50% { transform: translateY(-7px) scale(1.15); opacity: 1; } }
-      @keyframes danaGroupOrbit { 0%, 40% { transform: rotate(0deg); } 65%, 85% { transform: rotate(360deg); } 100% { transform: rotate(360deg); } }
-
-      /* Unified Image Card */
-      .dana-img-card {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        width: 100%;
-        max-width: 520px;
-      }
-      .dana-img-frame {
-        position: relative;
-        width: 100%;
-        max-height: 440px;
-        border-radius: 14px;
-        overflow: hidden;
-        background: #0f172a;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-      }
-      .dana-img-frame img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        cursor: zoom-in;
-        transition: transform 0.2s ease;
-      }
-      .dana-img-frame img:hover {
-        transform: scale(1.015);
-      }
-      .dana-img-loader {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        background: rgba(15, 23, 42, 0.78);
-        color: #bae6fd;
-        font-size: 11px;
-        pointer-events: none;
-      }
-      /* Text-only watermark strictly inside the image card frame — no black box */
-      .dana-img-watermark {
-        position: absolute;
-        right: 10px;
-        bottom: 8px;
-        background: none !important;
-        border: none !important;
-        padding: 0 !important;
-        box-shadow: none !important;
-        backdrop-filter: none !important;
-        color: rgba(255, 255, 255, 0.78);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.4px;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72), 0 0 2px rgba(0, 0, 0, 0.55);
-        pointer-events: none;
-        user-select: none;
-        z-index: 2;
-      }
-      .dana-img-footer {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .dana-img-dl {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 11px;
-        padding: 5px 12px;
-        border-radius: 9999px;
-        background: rgba(16, 185, 129, 0.16);
-        border: 1px solid rgba(52, 211, 153, 0.4);
-        color: #a7f3d0;
-        text-decoration: none;
-        cursor: pointer;
-      }
-
-      /* Fullscreen Lightbox */
-      #dana-lightbox {
-        position: fixed;
-        inset: 0;
-        z-index: 100020;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        gap: 12px;
-        padding: 16px;
-        background: rgba(2, 6, 23, 0.94);
-        backdrop-filter: blur(8px);
-      }
-      #dana-lightbox.hidden { display: none !important; }
-      #dana-lightbox img {
-        max-width: 96vw;
-        max-height: 82vh;
-        width: auto;
-        height: auto;
-        object-fit: contain;
-        border-radius: 12px;
-        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
-      }
-      .dana-lb-close {
-        position: fixed;
-        top: 14px;
-        left: 14px;
-        width: 38px;
-        height: 38px;
-        border-radius: 9999px;
-        background: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        color: #f8fafc;
-        font-size: 20px;
-        line-height: 1;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .dana-lb-bar {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        max-width: 92vw;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-      .dana-lb-caption {
-        font-size: 12px;
-        color: rgba(241, 245, 249, 0.85);
-        max-width: 65vw;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      #mode-sheet { background: rgba(2, 6, 23, 0.86) !important; backdrop-filter: blur(10px) !important; z-index: 99998 !important; }
-      #mode-sheet > div { background: #0f172a !important; border: 1px solid rgba(148, 163, 184, 0.32) !important; }
-      #mode-sheet button { background: rgba(30, 41, 59, 0.94) !important; color: #f8fafc !important; border: 1px solid rgba(148, 163, 184, 0.24) !important; }
-      html, body { max-width: 100% !important; overflow-x: hidden !important; }
-      #messages-container, [data-role="user"], [data-role="assistant"], .dana-md {
-        max-width: 100% !important; overflow-wrap: anywhere !important; word-break: break-word !important; box-sizing: border-box !important;
-      }
-      #dana-scroll-down {
-        position: fixed; left: 16px; bottom: 84px; width: 40px; height: 40px; border-radius: 9999px;
-        background: rgba(15, 23, 42, 0.92); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.4);
-        display: none; align-items: center; justify-content: center; font-size: 18px; z-index: 99970; cursor: pointer;
-      }
-      #dana-scroll-down.show { display: flex; }
-      .dana-md { line-height: 1.8; word-break: break-word; }
-      .dana-md h1, .dana-md h2, .dana-md h3 { font-weight: 700; color: #e0f2fe; margin: 10px 0 6px; }
-      .dana-md ul { padding-right: 18px; margin: 6px 0; list-style: disc; }
-      .dana-md code { background: rgba(15, 23, 42, 0.9); color: #67e8f9; padding: 1px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 0.82rem; direction: ltr; unicode-bidi: embed; }
-      .dana-code-block { background: #020617; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; margin: 10px 0; overflow: hidden; direction: ltr; text-align: left; }
-      .dana-code-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15, 23, 42, 0.95); font-size: 11px; color: #94a3b8; }
-      .dana-code-copy { background: rgba(56, 189, 248, 0.18); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 2px 8px; font-size: 10px; cursor: pointer; }
-      .dana-code-block pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-size: 12px; color: #e2e8f0; }
-      #dana-starter-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px auto 0; max-width: 460px; width: 100%; }
-      .dana-chip-card { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 14px; padding: 10px 12px; color: #e2e8f0; font-size: 12px; text-align: right; cursor: pointer; }
-      .dana-retry-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(244, 63, 94, 0.18); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.4); cursor: pointer; }
-      .dana-toast { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.45); padding: 8px 16px; border-radius: 9999px; font-size: 12px; z-index: 100030; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
-    `;
-    document.head.appendChild(st);
-  }
-
-  // ---------- Modular Lightbox ----------
-  function ensureLightbox() {
-    let lb = $("dana-lightbox");
-    if (lb) return lb;
-    lb = document.createElement("div");
-    lb.id = "dana-lightbox";
-    lb.className = "hidden";
-    lb.setAttribute("role", "dialog");
-    lb.setAttribute("aria-modal", "true");
-
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "dana-lb-close";
-    closeBtn.setAttribute("aria-label", "بستن");
-    closeBtn.textContent = "×";
-    closeBtn.onclick = closeLightbox;
-
-    const img = document.createElement("img");
-    img.id = "dana-lb-img";
-    img.alt = "";
-
-    const bar = document.createElement("div");
-    bar.className = "dana-lb-bar";
-
-    const cap = document.createElement("span");
-    cap.id = "dana-lb-caption";
-    cap.className = "dana-lb-caption";
-
-    const dl = document.createElement("a");
-    dl.id = "dana-lb-dl";
-    dl.className = "dana-img-dl";
-    dl.download = "dana-image.png";
-    dl.target = "_blank";
-    dl.rel = "noopener";
-    dl.textContent = "دانلود تصویر";
-
-    bar.append(cap, dl);
-    lb.append(closeBtn, img, bar);
-    lb.onclick = (e) => {
-      if (e.target === lb) closeLightbox();
-    };
-    document.body.appendChild(lb);
-
-    if (!lightboxKeyBound) {
-      lightboxKeyBound = true;
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeLightbox();
-      });
-    }
-    return lb;
-  }
-
-  function openLightbox(src, caption = "") {
-    if (!src) return;
-    const lb = ensureLightbox();
-    const img = $("dana-lb-img");
-    const cap = $("dana-lb-caption");
-    const dl = $("dana-lb-dl");
-    if (img) {
-      img.src = src;
-      img.alt = String(caption || "Dana ai");
-    }
-    if (cap) cap.textContent = String(caption || "");
-    if (dl) dl.href = src;
-    toggleEl(lb, true, "flex");
-  }
-
-  function closeLightbox() {
-    toggleEl("dana-lightbox", false, "none");
-  }
-
-  // ---------- Clean Canvas Watermark (transparent text-only fallback) ----------
-  function bakeCanvasWatermark(imgEl, label = "Dana ai") {
-    return new Promise((resolve) => {
-      try {
-        const w = imgEl.naturalWidth;
-        const h = imgEl.naturalHeight;
-        if (!w || !h) return resolve(null);
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(null);
-        ctx.drawImage(imgEl, 0, 0, w, h);
-
-        const fontSize = Math.max(16, Math.round(Math.min(w, h) * 0.032));
-        ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
-        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-        ctx.shadowBlur = Math.max(4, Math.round(fontSize * 0.35));
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 1;
-        ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-        ctx.fillText(label, w - Math.round(fontSize * 0.8), h - Math.round(fontSize * 0.65));
-
-        const dataUrl = canvas.toDataURL("image/png");
-        resolve(dataUrl && dataUrl.startsWith("data:image/png") ? dataUrl : null);
-      } catch {
-        resolve(null);
-      }
-    });
-  }
-
-  // ---------- Unified Image Card (shared by Chat & Image Studio) ----------
-  function ratioToCss(ratio) {
-    if (ratio === "1:1") return "1 / 1";
-    if (ratio === "9:16") return "9 / 16";
-    if (ratio === "16:9") return "16 / 9";
-    return "4 / 3";
-  }
-
-  function createImageCard(url, promptText = "", ratio = "1:1") {
-    const card = document.createElement("div");
-    card.className = "dana-img-card";
-
-    const frame = document.createElement("div");
-    frame.className = "dana-img-frame";
-    frame.style.aspectRatio = ratioToCss(ratio);
-
-    const loader = document.createElement("div");
-    loader.className = "dana-img-loader";
-    loader.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div><div>در حال ساخت تصویر...</div>';
-
-    const img = new Image();
-    img.setAttribute("crossorigin", "anonymous");
-    img.loading = "eager";
-    img.alt = String(promptText || "Dana ai");
-
-    // Text-only watermark strictly inside .dana-img-frame (removed if Canvas bakes it)
-    const wm = document.createElement("span");
-    wm.className = "dana-img-watermark";
-    wm.textContent = "Dana ai";
-
-    const footer = document.createElement("div");
-    footer.className = "dana-img-footer";
-
-    const dl = document.createElement("a");
-    dl.className = "dana-img-dl";
-    dl.href = url;
-    dl.download = "dana-image.png";
-    dl.target = "_blank";
-    dl.rel = "noopener";
-    dl.textContent = "دانلود تصویر";
-
-    const openBtn = document.createElement("button");
-    openBtn.type = "button";
-    openBtn.className = "dana-img-dl";
-    openBtn.textContent = "نمایش کامل";
-
-    let activeSrc = url;
-    const handleOpen = () => openLightbox(activeSrc, promptText);
-    img.onclick = handleOpen;
-    openBtn.onclick = handleOpen;
-
-    img.onload = async () => {
-      loader.remove();
-      if (img.hasAttribute("crossorigin")) {
-        const watermarkedDataUrl = await bakeCanvasWatermark(img, "Dana ai");
-        if (watermarkedDataUrl) {
-          activeSrc = watermarkedDataUrl;
-          dl.href = watermarkedDataUrl;
-          wm.remove();
-          img.onload = null;
-          img.src = watermarkedDataUrl;
-        }
-      }
-    };
-
-    img.onerror = () => {
-      // Retry once without crossorigin if remote server blocks CORS headers
-      if (img.hasAttribute("crossorigin")) {
-        img.removeAttribute("crossorigin");
-        img.src = url;
-        return;
-      }
-      loader.remove();
-      wm.remove();
-      const err = document.createElement("div");
-      err.className = "p-3 text-xs text-rose-200 flex flex-col gap-1.5 items-center justify-center h-full";
-      err.textContent = "بارگذاری تصویر ناموفق بود.";
-      const retryLink = document.createElement("a");
-      retryLink.href = url;
-      retryLink.target = "_blank";
-      retryLink.rel = "noopener";
-      retryLink.className = "underline text-cyan-300";
-      retryLink.textContent = "باز کردن لینک مستقیم";
-      err.appendChild(retryLink);
-      frame.appendChild(err);
-    };
-
-    frame.append(img, wm, loader);
-    footer.append(openBtn, dl);
-    card.append(frame, footer);
-    img.src = url;
-    return card;
-  }
-
-  // ---------- Idempotent Message Action Attachment (no duplicate delete buttons) ----------
-  function dedupeMessageActions(msgEl) {
-    if (!msgEl || isDeduping) return;
-    isDeduping = true;
-    try {
-      const bars = msgEl.querySelectorAll(".dana-msg-actions, .msg-actions, [data-dana-action-bar]");
-      for (let i = 1; i < bars.length; i += 1) {
-        bars[i].remove();
-      }
-
-      const body = msgEl.querySelector(":scope > .dana-msg-body");
-      let deleteCount = 0;
-      const seenLabels = new Set();
-
-      msgEl.querySelectorAll("button").forEach((btn) => {
-        if (btn.closest(".dana-img-card") || btn.closest(".dana-code-block") || btn.classList.contains("dana-retry-btn")) {
-          return;
-        }
-        const key = (
-          btn.dataset.action ||
-          btn.getAttribute("aria-label") ||
-          btn.getAttribute("title") ||
-          btn.textContent ||
-          ""
-        ).trim().toLowerCase();
-        if (!key) return;
-
-        const isDelete =
-          key === "حذف" ||
-          key === "delete" ||
-          key.includes("حذف پیام") ||
-          btn.classList.contains("dana-btn-delete");
-
-        if (isDelete) {
-          deleteCount += 1;
-          if (deleteCount > 1) btn.remove();
-          return;
-        }
-
-        if (btn.parentElement && btn.parentElement !== body) {
-          const sig = btn.parentElement.className + "::" + key;
-          if (seenLabels.has(sig)) btn.remove();
-          else seenLabels.add(sig);
-        }
-      });
-    } finally {
-      isDeduping = false;
-    }
-  }
-
-  function attachMessageActionsOnce(msgEl) {
-    if (!msgEl) return;
-    if (msgEl.dataset.danaActionsAttached === "1") {
-      dedupeMessageActions(msgEl);
-      return;
-    }
-    msgEl.dataset.danaActionsAttached = "1";
-    if (typeof window.DanaAttachMessageActions === "function") {
-      try { window.DanaAttachMessageActions(msgEl); } catch {}
-    }
-    dedupeMessageActions(msgEl);
-  }
-
-  function isImageUrl(text) {
-    const t = String(text || "").trim();
-    return /^https?:\/\/image\.pollinations\.ai\/prompt\//i.test(t) || /^data:image\//i.test(t);
   }
 
   function renderMarkdown(rawText) {
@@ -599,6 +141,71 @@
     return `<div class="dana-md">${text}</div>`;
   }
 
+  function injectAmbientStyles() {
+    if (document.getElementById("dana-ambient-style") || !document.head) return;
+    const st = document.createElement("style");
+    st.id = "dana-ambient-style";
+    st.textContent = `
+      #quick-chips { display: none !important; }
+      header button, header a, nav button, nav a, #mode-pill { color: #f8fafc !important; opacity: 1 !important; }
+      #send-btn {
+        background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255,255,255,0.28) !important;
+        box-shadow: 0 6px 22px rgba(16,185,129,0.32) !important;
+        border-radius: 9999px !important;
+        opacity: 1 !important;
+      }
+      .dana-user-bubble, [data-role="user"] {
+        background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.16)) !important;
+        border-color: rgba(196, 181, 253, 0.45) !important;
+        color: #f5f3ff !important;
+      }
+      .dana-dots {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 4px;
+        animation: danaGroupOrbit 2.4s infinite ease-in-out; transform-origin: center center;
+      }
+      .dana-dots span { width: 9px; height: 9px; border-radius: 9999px; animation: danaWave 1.2s infinite ease-in-out; }
+      .dana-dots span:nth-child(1) { background: #34d399; animation-delay: 0s; }
+      .dana-dots span:nth-child(2) { background: #38bdf8; animation-delay: 0.18s; }
+      .dana-dots span:nth-child(3) { background: #a78bfa; animation-delay: 0.36s; }
+      @keyframes danaWave { 0%, 100% { transform: translateY(0) scale(0.9); opacity: 0.7; } 50% { transform: translateY(-7px) scale(1.15); opacity: 1; } }
+      @keyframes danaGroupOrbit { 0%, 40% { transform: rotate(0deg); } 65%, 85% { transform: rotate(360deg); } 100% { transform: rotate(360deg); } }
+      .dana-img-wrap { position: relative; display: inline-block; width: 100%; border-radius: 16px; overflow: hidden; }
+      .dana-img-watermark {
+        position: absolute; right: 8px; bottom: 8px; background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc; border: 1px solid rgba(196, 181, 253, 0.5); padding: 3px 10px;
+        border-radius: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; pointer-events: none;
+      }
+      #mode-sheet { background: rgba(2, 6, 23, 0.86) !important; backdrop-filter: blur(10px) !important; z-index: 99998 !important; }
+      #mode-sheet > div { background: #0f172a !important; border: 1px solid rgba(148, 163, 184, 0.32) !important; }
+      #mode-sheet button { background: rgba(30, 41, 59, 0.94) !important; color: #f8fafc !important; border: 1px solid rgba(148, 163, 184, 0.24) !important; }
+      html, body { max-width: 100% !important; overflow-x: hidden !important; }
+      #messages-container, [data-role="user"], [data-role="assistant"], .dana-md {
+        max-width: 100% !important; overflow-wrap: anywhere !important; word-break: break-word !important; box-sizing: border-box !important;
+      }
+      #dana-scroll-down {
+        position: fixed; left: 16px; bottom: 84px; width: 40px; height: 40px; border-radius: 9999px;
+        background: rgba(15, 23, 42, 0.92); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.4);
+        display: none; align-items: center; justify-content: center; font-size: 18px; z-index: 99970; cursor: pointer;
+      }
+      #dana-scroll-down.show { display: flex; }
+      .dana-md { line-height: 1.8; word-break: break-word; }
+      .dana-md h1, .dana-md h2, .dana-md h3 { font-weight: 700; color: #e0f2fe; margin: 10px 0 6px; }
+      .dana-md ul { padding-right: 18px; margin: 6px 0; list-style: disc; }
+      .dana-md code { background: rgba(15, 23, 42, 0.9); color: #67e8f9; padding: 1px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 0.82rem; direction: ltr; unicode-bidi: embed; }
+      .dana-code-block { background: #020617; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; margin: 10px 0; overflow: hidden; direction: ltr; text-align: left; }
+      .dana-code-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15, 23, 42, 0.95); font-size: 11px; color: #94a3b8; }
+      .dana-code-copy { background: rgba(56, 189, 248, 0.18); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 2px 8px; font-size: 10px; cursor: pointer; }
+      .dana-code-block pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-size: 12px; color: #e2e8f0; }
+      #dana-starter-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px auto 0; max-width: 460px; width: 100%; }
+      .dana-chip-card { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 14px; padding: 10px 12px; color: #e2e8f0; font-size: 12px; text-align: right; cursor: pointer; }
+      .dana-retry-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(244, 63, 94, 0.18); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.4); cursor: pointer; }
+      .dana-toast { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.45); padding: 8px 16px; border-radius: 9999px; font-size: 12px; z-index: 100000; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
+    `;
+    document.head.appendChild(st);
+  }
+
   function applyOwnerUI() {
     const show = Boolean(state.isOwner);
     document.querySelectorAll(".owner-only").forEach((el) => {
@@ -619,93 +226,6 @@
   function updateQuota(rem, adm) {
     const el = $("quota-badge");
     if (el) el.textContent = adm === "1" ? "∞ Admin" : (rem || "--");
-  }
-
-  function setComposerBusy(busy) {
-    state.busy = Boolean(busy);
-    toggleEl("send-btn", !state.busy, "flex");
-    toggleEl("stop-btn", state.busy, "flex");
-  }
-
-  function ensureMsgBody(msgEl) {
-    let body = msgEl.querySelector(":scope > .dana-msg-body");
-    if (!body) {
-      body = document.createElement("div");
-      body.className = "dana-msg-body";
-      msgEl.prepend(body);
-    }
-    return body;
-  }
-
-  function appendMsg(role, text, isLoading = false, attachActions = false, imageMeta = null) {
-    const hero = $("empty-hero");
-    if (hero) hero.style.display = "none";
-    const box = $("messages-container");
-    if (!box) return null;
-
-    const d = document.createElement("div");
-    d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " + (
-      role === "user"
-        ? "dana-user-bubble mr-8"
-        : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]"
-    );
-    d.dataset.role = role;
-    d.dataset.rawText = String(text ?? "");
-
-    const body = document.createElement("div");
-    body.className = "dana-msg-body";
-    d.appendChild(body);
-
-    if (isLoading) {
-      body.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
-    } else if (role === "assistant" && (imageMeta || isImageUrl(text))) {
-      body.appendChild(createImageCard(imageMeta?.url || text, imageMeta?.prompt || "", imageMeta?.ratio || "1:1"));
-      if (attachActions) attachMessageActionsOnce(d);
-    } else if (role === "assistant") {
-      body.innerHTML = renderMarkdown(text);
-      if (attachActions) attachMessageActionsOnce(d);
-    } else {
-      body.textContent = String(text ?? "");
-      if (attachActions) attachMessageActionsOnce(d);
-    }
-
-    box.appendChild(d);
-    try { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); } catch {}
-    return d;
-  }
-
-  function attachRetryButton(botEl, rawPrompt, message) {
-    if (!botEl) return;
-    const body = ensureMsgBody(botEl);
-    body.innerHTML = "";
-    const msg = document.createElement("div");
-    msg.textContent = String(message ?? "خطا در ارتباط.");
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "dana-retry-btn";
-    retry.textContent = "🔄 تلاش مجدد";
-    retry.onclick = () => {
-      const inp = $("chat-input");
-      if (inp) {
-        inp.value = rawPrompt;
-        botEl.remove();
-        sendMessageImpl();
-      }
-    };
-    body.append(msg, retry);
-    botEl.dataset.rawText = String(message ?? "");
-    attachMessageActionsOnce(botEl);
-  }
-
-  function renderSavedHistoryOnLoad() {
-    if (state.privateMode || !state.history.length) return;
-    const box = $("messages-container");
-    if (!box) return;
-    box.innerHTML = "";
-    state.history.slice(-20).forEach((item) => {
-      if (!item || !item.role || !item.text) return;
-      appendMsg(item.role, item.text, false, true);
-    });
   }
 
   function initScrollDownButton() {
@@ -753,14 +273,90 @@
     hero.appendChild(grid);
   }
 
+  function setComposerBusy(busy) {
+    state.busy = Boolean(busy);
+    toggleEl("send-btn", !state.busy, "flex");
+    toggleEl("stop-btn", state.busy, "flex");
+  }
+
+  function appendMsg(role, text, isLoading = false, attachActions = false) {
+    const hero = $("empty-hero");
+    if (hero) hero.style.display = "none";
+    const box = $("messages-container");
+    if (!box) return null;
+
+    const d = document.createElement("div");
+    d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " + (
+      role === "user"
+        ? "dana-user-bubble mr-8"
+        : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]"
+    );
+    d.dataset.role = role;
+    d.dataset.rawText = String(text ?? "");
+
+    if (isLoading) {
+      d.dataset.danaActionsAttached = "1";
+      d.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    } else if (role === "assistant") {
+      d.innerHTML = renderMarkdown(text);
+      if (attachActions && typeof window.DanaAttachMessageActions === "function") {
+        try { window.DanaAttachMessageActions(d); } catch {}
+      }
+    } else {
+      d.textContent = String(text ?? "");
+      if (attachActions && typeof window.DanaAttachMessageActions === "function") {
+        try { window.DanaAttachMessageActions(d); } catch {}
+      }
+    }
+    box.appendChild(d);
+    try { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); } catch {}
+    return d;
+  }
+
+  function attachRetryButton(botEl, rawPrompt, message) {
+    if (!botEl) return;
+    botEl.dataset.danaActionsAttached = "";
+    botEl.innerHTML = "";
+    const msg = document.createElement("div");
+    msg.textContent = String(message ?? "خطا در ارتباط.");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "dana-retry-btn";
+    retry.textContent = "🔄 تلاش مجدد";
+    retry.onclick = () => {
+      const inp = $("chat-input");
+      if (inp) {
+        inp.value = rawPrompt;
+        botEl.remove();
+        sendMessageImpl();
+      }
+    };
+    botEl.append(msg, retry);
+    botEl.dataset.rawText = String(message ?? "");
+    if (typeof window.DanaAttachMessageActions === "function") {
+      try { window.DanaAttachMessageActions(botEl); } catch {}
+    }
+  }
+
+  function renderSavedHistoryOnLoad() {
+    if (state.privateMode || !state.history.length) return;
+    const box = $("messages-container");
+    if (!box) return;
+    box.innerHTML = "";
+    state.history.slice(-20).forEach((item) => {
+      if (!item || !item.role || !item.text) return;
+      appendMsg(item.role, item.text, false, true);
+    });
+  }
+
   function renderHistoryListImpl() {
     const list = $("history-list");
     if (!list) return;
     const q = ($("history-search")?.value || "").trim().toLowerCase();
     list.innerHTML = "";
     const items = state.history
-      .filter((item) => item && item.text && (!q || String(item.text).toLowerCase().includes(q)))
-      .slice()
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => item && item.text && (!q || String(item.text).toLowerCase().includes(q)))
       .reverse();
 
     if (!items.length) {
@@ -771,7 +367,7 @@
       return;
     }
 
-    items.forEach((item) => {
+    items.forEach(({ item }) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "w-full text-right p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 space-y-1";
@@ -780,16 +376,15 @@
       tag.textContent = item.role === "user" ? "شما" : "Dana ai";
       const preview = document.createElement("div");
       preview.className = "text-xs text-white/85 truncate";
-      preview.textContent = isImageUrl(item.text) ? "🖼 تصویر تولیدشده" : String(item.text).slice(0, 120);
+      preview.textContent = String(item.text).slice(0, 120);
       btn.append(tag, preview);
       btn.onclick = () => {
-        if (isImageUrl(item.text)) {
-          openLightbox(item.text, "Dana ai");
-        } else {
-          const inp = $("chat-input");
-          if (inp) { inp.value = String(item.text); inp.focus(); }
-          switchTabImpl("chat");
+        const inp = $("chat-input");
+        if (inp) {
+          inp.value = String(item.text);
+          inp.focus();
         }
+        switchTabImpl("chat");
         closeHistoryDrawerImpl();
       };
       list.appendChild(btn);
@@ -860,7 +455,10 @@
     const hero = $("empty-hero");
     if (hero) hero.style.display = "flex";
     const inp = $("chat-input");
-    if (inp) { inp.value = ""; inp.style.height = "auto"; }
+    if (inp) {
+      inp.value = "";
+      inp.style.height = "auto";
+    }
     switchTabImpl("chat");
     showToast("گفتگوی جدید آماده است.");
   }
@@ -900,7 +498,8 @@
     ok.className = "px-3 py-1.5 rounded-lg bg-emerald-600 text-xs text-white";
     ok.textContent = "ورود";
     ok.onclick = () => {
-      if ((input.value || "").trim() === state.ownerPin) {
+      const val = (input.value || "").trim();
+      if (val === state.ownerPin) {
         state.isOwner = true;
         setLS(STORAGE.isOwner, "1");
         applyOwnerUI();
@@ -937,6 +536,7 @@
     const newUrl = ($("worker-url")?.value || "").trim().replace(/\/+$/, "");
     const newToken = ($("admin-token")?.value || "").trim();
     const newPin = ($("owner-pin")?.value || "").trim();
+
     if (newUrl && /^https:\/\//.test(newUrl)) {
       state.workerUrl = newUrl;
       setLS(STORAGE.workerUrl, newUrl);
@@ -944,13 +544,16 @@
       state.workerUrl = DEFAULT_WORKER_URL;
       setLS(STORAGE.workerUrl, DEFAULT_WORKER_URL);
     }
+
     state.adminToken = newToken;
     setLS(STORAGE.adminToken, newToken);
+
     if (newPin) {
       state.ownerPin = newPin;
       setLS(STORAGE.ownerPin, newPin);
       if ($("owner-pin")) $("owner-pin").value = "";
     }
+
     syncSettings();
     updateQuota("", state.adminToken ? "1" : "0");
     showToast("تنظیمات ذخیره شد.");
@@ -1064,12 +667,50 @@
     const ratio = ratioEl?.value || "16:9";
     const [w, h] = ratio === "1:1" ? [1024, 1024] : ratio === "9:16" ? [768, 1344] : [1280, 720];
 
+    const card = document.createElement("div");
+    card.className = "glass rounded-2xl p-2 space-y-2 border border-white/10";
+    card.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    if (outEl) outEl.prepend(card);
+
     const prompt = await translatePromptToEnglish(rawPrompt);
     const seed = Math.floor(Math.random() * 999999);
     const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
 
-    const card = createImageCard(url, rawPrompt, ratio);
-    if (outEl) outEl.prepend(card);
+    const img = new Image();
+    img.src = url;
+    img.alt = rawPrompt;
+    img.className = "w-full rounded-xl border border-white/15";
+    img.onload = () => {
+      card.innerHTML = "";
+      const wrap = document.createElement("div");
+      wrap.className = "dana-img-wrap";
+      const badge = document.createElement("span");
+      badge.className = "dana-img-watermark";
+      badge.textContent = "Dana ai";
+      wrap.append(img, badge);
+      const dl = document.createElement("a");
+      dl.href = url;
+      dl.download = "dana-image.png";
+      dl.target = "_blank";
+      dl.rel = "noopener";
+      dl.className = "inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200";
+      dl.textContent = "باز کردن / دانلود تصویر";
+      card.append(wrap, dl);
+    };
+    img.onerror = () => {
+      card.innerHTML = "";
+      const err = document.createElement("div");
+      err.className = "p-2 text-xs text-rose-200 space-y-1";
+      err.textContent = "بارگذاری تصویر ناموفق بود. ";
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.className = "underline text-cyan-300";
+      link.textContent = "لینک مستقیم";
+      err.appendChild(link);
+      card.appendChild(err);
+    };
   }
 
   function setVoiceButtonState(recording) {
@@ -1104,7 +745,11 @@
       rec.continuous = false;
       const inp = $("chat-input");
       const baseValue = (inp?.value || "").trim();
-      rec.onstart = () => { setVoiceButtonState(true); showToast("در حال گوش دادن... صحبت کنید."); };
+
+      rec.onstart = () => {
+        setVoiceButtonState(true);
+        showToast("در حال گوش دادن... صحبت کنید.");
+      };
       rec.onresult = (ev) => {
         let transcript = "";
         for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
@@ -1120,9 +765,14 @@
         const code = ev?.error || "unknown";
         setVoiceButtonState(false);
         recognition = null;
-        if (code !== "aborted") showToast("خطای میکروفون: " + code);
+        if (code !== "aborted") {
+          showToast("خطای میکروفون: " + code);
+        }
       };
-      rec.onend = () => { setVoiceButtonState(false); recognition = null; };
+      rec.onend = () => {
+        setVoiceButtonState(false);
+        recognition = null;
+      };
       rec.start();
     } catch (err) {
       setVoiceButtonState(false);
@@ -1191,7 +841,10 @@
     const file = $("music-file")?.files?.[0];
     const status = $("music-status");
     const list = $("music-list");
-    if (!file) { showToast("ابتدا یک فایل صوتی انتخاب کنید."); return; }
+    if (!file) {
+      showToast("ابتدا یک فایل صوتی انتخاب کنید.");
+      return;
+    }
     try {
       if (status) status.textContent = "در حال پردازش صدا...";
       const rate = Number($("remix-rate")?.value || 1);
@@ -1242,7 +895,9 @@
 
   function safeMath(expr) {
     const cleaned = String(expr || "").replace(/\s+/g, "");
-    if (!cleaned || !/^[\d+\-*/().]+$/.test(cleaned)) throw new Error("عبارت ریاضی نامعتبر است.");
+    if (!cleaned || !/^[\d+\-*/().]+$/.test(cleaned)) {
+      throw new Error("عبارت ریاضی نامعتبر است.");
+    }
     const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/()]/g);
     if (!tokens) throw new Error("خطا در عبارت.");
     let pos = 0;
@@ -1274,8 +929,14 @@
         if (eat() !== ")") throw new Error("پرانتز بسته نشده.");
         return v;
       }
-      if (t === "-") { eat(); return -parseFactor(); }
-      if (t === "+") { eat(); return parseFactor(); }
+      if (t === "-") {
+        eat();
+        return -parseFactor();
+      }
+      if (t === "+") {
+        eat();
+        return parseFactor();
+      }
       if (t === undefined || !/^\d/.test(t)) throw new Error("توکن نامعتبر: " + t);
       return Number(eat());
     }
@@ -1317,13 +978,21 @@
     const arg1 = parts[1];
     const rest = parts.slice(2).join(" ");
     const fsData = getTermFs();
+
     try {
-      if (cmd === "help") printTerm("Commands: help, ls, cat <file>, write <file> <text>, rm <file>, calc <expr>, date, clear, export");
-      else if (cmd === "clear") { const scr = $("term-screen"); if (scr) scr.innerHTML = ""; }
-      else if (cmd === "date") printTerm(new Date().toString());
-      else if (cmd === "ls") { const k = Object.keys(fsData); printTerm(k.length ? k.join("  ") : "(empty)"); }
-      else if (cmd === "cat") printTerm(arg1 && arg1 in fsData ? fsData[arg1] : "File not found.");
-      else if (cmd === "write") {
+      if (cmd === "help") {
+        printTerm("Commands: help, ls, cat <file>, write <file> <text>, rm <file>, calc <expr>, date, clear, export");
+      } else if (cmd === "clear") {
+        const scr = $("term-screen");
+        if (scr) scr.innerHTML = "";
+      } else if (cmd === "date") {
+        printTerm(new Date().toString());
+      } else if (cmd === "ls") {
+        const keys = Object.keys(fsData);
+        printTerm(keys.length ? keys.join("  ") : "(empty)");
+      } else if (cmd === "cat") {
+        printTerm(arg1 && arg1 in fsData ? fsData[arg1] : "File not found.");
+      } else if (cmd === "write") {
         if (!arg1) { printTerm("Usage: write <file> <text>"); return; }
         fsData[arg1] = rest;
         setLS(STORAGE.termFs, JSON.stringify(fsData));
@@ -1333,17 +1002,23 @@
           delete fsData[arg1];
           setLS(STORAGE.termFs, JSON.stringify(fsData));
           printTerm("Removed: " + arg1);
-        } else printTerm("File not found.");
-      } else if (cmd === "calc") printTerm(String(safeMath(parts.slice(1).join(" "))));
-      else if (cmd === "export") printTerm(JSON.stringify(state.history.slice(-10), null, 2));
-      else if (state.bridgeUrl) {
+        } else {
+          printTerm("File not found.");
+        }
+      } else if (cmd === "calc") {
+        printTerm(String(safeMath(parts.slice(1).join(" "))));
+      } else if (cmd === "export") {
+        printTerm(JSON.stringify(state.history.slice(-10), null, 2));
+      } else if (state.bridgeUrl) {
         const res = await fetch(state.bridgeUrl + "/exec", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cmd: raw })
         });
         printTerm(await res.text());
-      } else printTerm("Unknown command. Type 'help'.");
+      } else {
+        printTerm("Unknown command. Type 'help'.");
+      }
     } catch (err) {
       printTerm("Error: " + (err?.message || ""), "text-rose-300");
     }
@@ -1355,4 +1030,218 @@
     if ((!raw && !pendingAttachment) || state.busy) return;
 
     const attachmentCopy = pendingAttachment;
-    const prompt 
+    const prompt = attachmentCopy
+      ? `${raw}\n\n[ضمیمه: ${attachmentCopy.name}]\n${attachmentCopy.content}`
+      : raw;
+
+    setComposerBusy(true);
+    appendMsg("user", raw || attachmentCopy.name, false, true);
+    state.history.push({ role: "user", text: prompt });
+    saveHistory();
+    clearAttachmentImpl();
+    if (inp) {
+      inp.value = "";
+      inp.style.height = "auto";
+    }
+
+    const botEl = appendMsg("assistant", "", true, false);
+    const imagePrompt = !attachmentCopy ? parseImageIntent(raw) : null;
+    const endpoint = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, "");
+
+    if (imagePrompt) {
+      try {
+        const enPrompt = await translatePromptToEnglish(imagePrompt);
+        const seed = Math.floor(Math.random() * 999999);
+        const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+        if (botEl) {
+          botEl.dataset.danaActionsAttached = "";
+          botEl.innerHTML = `
+            <div class="space-y-2">
+              <div class="dana-img-status text-xs text-cyan-200/90">تصویر در حال ساخت است...</div>
+              <div class="dana-img-wrap">
+                <img src="${finalImgUrl}" alt="${escapeHtml(imagePrompt)}" class="w-full rounded-2xl border border-white/15" loading="eager"
+                  onload="this.closest('.space-y-2')?.querySelector('.dana-img-status')?.remove();" />
+                <span class="dana-img-watermark">Dana ai</span>
+              </div>
+              <a href="${finalImgUrl}" target="_blank" rel="noopener" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a>
+            </div>`;
+          botEl.dataset.rawText = finalImgUrl;
+          if (typeof window.DanaAttachMessageActions === "function") {
+            try { window.DanaAttachMessageActions(botEl); } catch {}
+          }
+        }
+        state.history.push({ role: "assistant", text: finalImgUrl });
+        saveHistory();
+      } catch (err) {
+        attachRetryButton(botEl, raw, "خطا در ساخت تصویر: " + (err?.message || ""));
+      } finally {
+        setComposerBusy(false);
+      }
+      return;
+    }
+
+    abortController = new AbortController();
+    const timeoutId = setTimeout(() => {
+      try { abortController?.abort(); } catch {}
+    }, REQUEST_TIMEOUT_MS);
+
+    const headers = { "Content-Type": "application/json" };
+    if (state.adminToken) headers["X-Admin-Token"] = state.adminToken;
+
+    try {
+      const payload = {
+        prompt,
+        provider: state.provider,
+        model: state.model,
+        mode: state.mode,
+        stream: false,
+        lang: "fa"
+      };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        signal: abortController.signal,
+        body: JSON.stringify(payload)
+      });
+      updateQuota(res.headers.get("X-Quota-Remaining"), res.headers.get("X-Admin-Verified"));
+      const txt = await res.text();
+
+      if (!res.ok) {
+        attachRetryButton(botEl, raw, `خطای سرور (${res.status}): ${txt.slice(0, 200)}`);
+        return;
+      }
+
+      const finalText = txt || "پاسخ خالی بود.";
+      if (botEl) {
+        botEl.dataset.danaActionsAttached = "";
+        botEl.innerHTML = renderMarkdown(finalText);
+        botEl.dataset.rawText = finalText;
+        if (typeof window.DanaAttachMessageActions === "function") {
+          try { window.DanaAttachMessageActions(botEl); } catch {}
+        }
+      }
+      state.history.push({ role: "assistant", text: finalText });
+      saveHistory();
+    } catch (err) {
+      const errMsg = err?.name === "AbortError"
+        ? "زمان پاسخ‌گویی تمام شد (تایم‌اوت). دوباره تلاش کنید."
+        : "خطای شبکه (CORS/Worker/VPN): " + (err?.message || "Failed to fetch");
+      attachRetryButton(botEl, raw, errMsg);
+    } finally {
+      clearTimeout(timeoutId);
+      abortController = null;
+      setComposerBusy(false);
+    }
+  }
+
+  function applySwUpdateImpl() {
+    if (swRegistration?.waiting) {
+      swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function runSelfHeal() {
+    try {
+      const savedUrl = getLS(STORAGE.workerUrl).trim();
+      if (!savedUrl || !savedUrl.startsWith("https://")) {
+        state.workerUrl = DEFAULT_WORKER_URL;
+        setLS(STORAGE.workerUrl, DEFAULT_WORKER_URL);
+      }
+      const rawHistory = getLS(STORAGE.history);
+      if (rawHistory && !Array.isArray(JSON.parse(rawHistory))) {
+        setLS(STORAGE.history, "[]");
+        state.history = [];
+      }
+    } catch {
+      setLS(STORAGE.history, "[]");
+      state.history = [];
+    }
+  }
+
+  // ثبت مستقیم و غیربازگشتی تمام توابع سراسری روی window
+  window.toggleEl = toggleEl;
+  window.showToast = showToast;
+  window.notify = showToast;
+  window.openHistoryDrawer = openHistoryDrawerImpl;
+  window.closeHistoryDrawer = closeHistoryDrawerImpl;
+  window.renderHistoryList = renderHistoryListImpl;
+  window.openModeSheet = openModeSheetImpl;
+  window.openModesSheet = openModeSheetImpl;
+  window.closeModeSheet = closeModeSheetImpl;
+  window.closeModesSheet = closeModeSheetImpl;
+  window.setModel = setModelImpl;
+  window.startNewChat = startNewChatImpl;
+  window.handleBrandTap = handleBrandTapImpl;
+  window.togglePrivateMode = togglePrivateModeImpl;
+  window.clearAttachment = clearAttachmentImpl;
+  window.quickAction = quickActionImpl;
+  window.handleFileUpload = handleFileUploadImpl;
+  window.saveOwnerSettings = saveOwnerSettingsImpl;
+  window.logoutOwner = logoutOwnerImpl;
+  window.switchTab = switchTabImpl;
+  window.toggleVoiceInput = toggleVoiceInputImpl;
+  window.stopGeneration = stopGenerationImpl;
+  window.closePreviewModal = closePreviewModalImpl;
+  window.generateImage = generateImageImpl;
+  window.generateStudioImage = generateImageImpl;
+  window.lblRate = lblRateImpl;
+  window.lblBass = lblBassImpl;
+  window.renderAndSaveRemix = renderAndSaveRemixImpl;
+  window.saveBridgeUrl = saveBridgeUrlImpl;
+  window.runTerminalCmd = runTerminalCmdImpl;
+  window.sendMessage = sendMessageImpl;
+  window.applySwUpdate = applySwUpdateImpl;
+
+  document.addEventListener("DOMContentLoaded", () => {
+    runSelfHeal();
+    injectAmbientStyles();
+    initScrollDownButton();
+    initStarterChips();
+    try { window.lucide?.createIcons(); } catch {}
+    applyOwnerUI();
+    syncSettings();
+    updateQuota("", state.adminToken ? "1" : "0");
+    renderSavedHistoryOnLoad();
+    switchTabImpl("chat");
+
+    const chatInp = $("chat-input");
+    if (chatInp) {
+      chatInp.addEventListener("input", () => {
+        chatInp.style.height = "auto";
+        chatInp.style.height = Math.min(chatInp.scrollHeight, 144) + "px";
+      });
+      chatInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessageImpl();
+        }
+      });
+    }
+
+    if ("serviceWorker" in navigator) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+        swRegistration = reg;
+        reg.update().catch(() => {});
+        if (reg.waiting) toggleEl("update-banner", true, "flex");
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              toggleEl("update-banner", true, "flex");
+            }
+          });
+        });
+      }).catch(() => {});
+    }
+  });
+})();
