@@ -1727,3 +1727,103 @@
     attachMultiAppExport();
   }
 })();
+
+;(() => {
+  if (window.__danaStep1MultiPreview) return;
+  window.__danaStep1MultiPreview = true;
+
+  const style = document.createElement("style");
+  style.id = "dana-step1-style";
+  style.textContent = `
+    .dana-step1-bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;direction:rtl}
+    .dana-step1-btn{padding:6px 12px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(13,148,136,.22);color:#99f6e4;border:1px solid rgba(45,212,191,.45);cursor:pointer}
+    .dana-step1-btn:hover{background:rgba(13,148,136,.35)}
+  `;
+  document.head?.appendChild(style);
+
+  function extractFilesFromMessage(el) {
+    const blocks = [...el.querySelectorAll("pre code")];
+    if (blocks.length < 2) return null;
+    const defaults = ["index.html", "css/style.css", "js/app.js"];
+    return blocks.map((codeEl, idx) => {
+      const headText = codeEl.closest(".dana-code-block")?.querySelector(".dana-code-head span")?.textContent || "";
+      const matchName = headText.match(/(index\.html|style\.css|css\/style\.css|app\.js|js\/app\.js|[\w.-]+\.(?:html|css|js|json))/i);
+      const name = matchName ? matchName[1] : (defaults[idx] || `file-${idx + 1}.txt`);
+      return { name, content: codeEl.innerText || "" };
+    });
+  }
+
+  function openLiveMultiPreview(files) {
+    const modal = document.getElementById("preview-modal");
+    const iframe = document.getElementById("preview-iframe");
+    if (!modal || !iframe) return;
+
+    const htmlFile = files.find((f) => f.name.endsWith(".html"))?.content || "<div id='app'></div>";
+    const cssFile = files.find((f) => f.name.endsWith(".css"))?.content || "";
+    const jsFile = files.find((f) => f.name.endsWith(".js"))?.content || "";
+
+    let doc = htmlFile;
+    if (cssFile) {
+      doc = doc.includes("</head>")
+        ? doc.replace("</head>", `<style>${cssFile}</style></head>`)
+        : `<style>${cssFile}</style>` + doc;
+    }
+    if (jsFile) {
+      doc = doc.includes("</body>")
+        ? doc.replace("</body>", `<script>${jsFile}<\/script></body>`)
+        : doc + `<script>${jsFile}<\/script>`;
+    }
+
+    iframe.srcdoc = doc;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    modal.style.display = "flex";
+  }
+
+  function scanMultiApps() {
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      if (el.dataset.danaStep1Done === "1") return;
+      const files = extractFilesFromMessage(el);
+      if (!files) return;
+      el.dataset.danaStep1Done = "1";
+
+      const bar = document.createElement("div");
+      bar.className = "dana-step1-bar";
+
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "dana-step1-btn";
+      previewBtn.textContent = "▶ پیش‌نمایش زنده";
+      previewBtn.onclick = () => openLiveMultiPreview(files);
+      bar.appendChild(previewBtn);
+
+      if (window.JSZip) {
+        const zipBtn = document.createElement("button");
+        zipBtn.type = "button";
+        zipBtn.className = "dana-step1-btn";
+        zipBtn.textContent = `📦 دانلود ZIP (${files.length} فایل)`;
+        zipBtn.onclick = async () => {
+          const zip = new window.JSZip();
+          files.forEach((f) => zip.file(f.name, f.content));
+          const blob = await zip.generateAsync({ type: "blob" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "dana-multi-app.zip";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          window.showToast?.("فایل ZIP آماده شد.");
+        };
+        bar.appendChild(zipBtn);
+      }
+
+      el.prepend(bar);
+    });
+  }
+
+  const obs = new MutationObserver(scanMultiApps);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    scanMultiApps();
+  }
+})();
