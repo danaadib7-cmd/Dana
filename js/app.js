@@ -881,3 +881,23 @@
     }
   });
 })();
+
+;(() => {
+const fallbackNames = [
+"openHistoryDrawer",
+"openModesSheet",
+"startNewChat",
+"handleBrandTap",
+"togglePrivateMode",
+"clearAttachment"
+];
+for (const name of fallbackNames) {
+if (typeof window[name] !== "function") {
+  window[name] = (...args) => {
+    const fn = globalThis[name];
+    if (typeof fn === "function") return fn(...args);
+    console.warn("[Dana] Missing handler:", name);
+  };
+}
+}
+})();
