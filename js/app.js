@@ -901,3 +901,67 @@ if (typeof window[name] !== "function") {
 }
 }
 })();
+
+;(() => {
+  const pick = (selectors) => {
+    for (const s of selectors) {
+      const el = document.querySelector(s);
+      if (el) return el;
+    }
+    return null;
+  };
+  const toggleEl = (el, forceOpen) => {
+    if (!el) return false;
+    const isHidden = el.classList.contains("hidden") || el.getAttribute("aria-hidden") === "true" || getComputedStyle(el).display === "none";
+    const open = typeof forceOpen === "boolean" ? forceOpen : isHidden;
+    el.classList.toggle("hidden", !open);
+    el.classList.toggle("open", open);
+    el.setAttribute("aria-hidden", String(!open));
+    if (el.style.display === "none" && open) el.style.display = "";
+    return true;
+  };
+  const notify = (msg) => {
+    const toast = pick(["#toast", "[data-toast]", ".toast"]);
+    if (toast) {
+      toast.textContent = msg;
+      toggleEl(toast, true);
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toggleEl(toast, false), 2200);
+    }
+  };
+
+  const handlers = {
+    openHistoryDrawer: () => {
+      const drawer = pick(["#history-drawer", "#drawer", "[data-history-drawer]", ".history-drawer", "aside"]);
+      if (!toggleEl(drawer)) notify("تاریخچه در این نسخه فعال نیست");
+    },
+    openModesSheet: () => {
+      const sheet = pick(["#modes-sheet", "#mode-sheet", "[data-modes-sheet]", ".modes-sheet"]);
+      if (!toggleEl(sheet)) notify("انتخاب حالت در این نسخه فعال نیست");
+    },
+    startNewChat: () => {
+      const list = pick(["#messages", "#chat-messages", ".chat-messages", "main .space-y-4"]);
+      if (list) list.innerHTML = "";
+      const input = pick(["#prompt-input", "#chat-input", "textarea"]);
+      if (input) { input.value = ""; input.focus(); }
+      notify("گفتگوی جدید آماده شد");
+    },
+    handleBrandTap: () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    togglePrivateMode: () => {
+      const active = document.body.classList.toggle("private-mode");
+      notify(active ? "حالت خصوصی روشن شد" : "حالت خصوصی خاموش شد");
+    },
+    clearAttachment: () => {
+      const fileInput = pick(["#file-input", "input[type=\"file\"]"]);
+      if (fileInput) fileInput.value = "";
+      const preview = pick(["#attachment-preview", ".attachment-preview"]);
+      if (preview) toggleEl(preview, false);
+    }
+  };
+
+  for (const [name, fn] of Object.entries(handlers)) {
+    if (typeof window[name] !== "function") window[name] = fn;
+  }
+})();
