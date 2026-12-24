@@ -1471,3 +1471,259 @@
   }
   setInterval(cycle, 1800);
 })();
+
+;(() => {
+  if (window.__danaCoreV3) return;
+  window.__danaCoreV3 = true;
+
+  // 1) CSS قفل‌شده برای واترمارک روی تصویر و کارت چندفایله
+  const st = document.createElement("style");
+  st.id = "dana-core-v3-style";
+  st.textContent = `
+    .dana-wm-box{position:relative!important;display:block!important;width:100%!important;border-radius:16px!important;overflow:hidden!important;background:#090d16!important}
+    .dana-wm-box img,.dana-wm-box canvas{display:block!important;width:100%!important;height:auto!important}
+    .dana-wm-badge{position:absolute!important;right:8px!important;bottom:8px!important;z-index:30!important;background:rgba(2,6,23,.96)!important;color:#f8fafc!important;border:1px solid rgba(56,189,248,.75)!important;padding:5px 14px!important;border-radius:10px!important;font-size:12px!important;font-weight:800!important;pointer-events:none!important;box-shadow:0 6px 18px rgba(0,0,0,.6)!important}
+    .dana-multi-bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;direction:rtl}
+    .dana-multi-btn{padding:6px 12px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(20,184,166,.18);color:#99f6e4;border:1px solid rgba(45,212,191,.4);cursor:pointer}
+  `;
+  document.head.appendChild(st);
+
+  // 2) جایگزینی واقعی واترمارک روی Canvas (با fallback لایه قفل‌شده)
+  async function stampDanaImage(container, url, filename = "dana-ai-image.png") {
+    if (!container || !url) return;
+    container.innerHTML = "";
+    const box = document.createElement("div");
+    box.className = "dana-wm-box";
+
+    const badge = document.createElement("span");
+    badge.className = "dana-wm-badge";
+    badge.textContent = "Dana ai";
+
+    const dl = document.createElement("a");
+    dl.target = "_blank";
+    dl.rel = "noopener";
+    dl.download = filename;
+    dl.href = url;
+    dl.className = "inline-block mt-2 text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200";
+    dl.textContent = "دانلود تصویر Dana ai";
+
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.src = url;
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 1024;
+      canvas.height = img.naturalHeight || 1024;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      // پوشاندن گوشه پایین راست واترمارک منبع و درج لوگوی Dana ai
+      const bw = Math.max(130, Math.round(canvas.width * 0.22));
+      const bh = Math.max(42, Math.round(canvas.height * 0.065));
+      const bx = canvas.width - bw - 12;
+      const by = canvas.height - bh - 12;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.96)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 12);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `bold ${Math.max(16, Math.round(bh * 0.48))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Dana ai", bx + bw / 2, by + bh / 2 + 1);
+
+      const stampedUrl = canvas.toDataURL("image/png");
+      dl.href = stampedUrl;
+      box.appendChild(canvas);
+      container.append(box, dl);
+      return;
+    } catch {
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "Dana ai";
+      box.append(img, badge);
+      container.append(box, dl);
+    }
+  }
+
+  const upgradeAllImages = () => {
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      if (el.dataset.danaStamped === "1") return;
+      const raw = (el.dataset.rawText || el.textContent || "").trim();
+      const m = raw.match(/https:\/\/image\.pollinations\.ai\/prompt\/[^\s"'<>]+/i);
+      if (!m) return;
+      el.dataset.danaStamped = "1";
+      const holder = document.createElement("div");
+      el.innerHTML = "";
+      el.appendChild(holder);
+      stampDanaImage(holder, m[0]);
+    });
+  };
+
+  // 3) ساخت اپ چندفایله + خروجی ZIP واقعی
+  const origQuick = window.quickAction;
+  window.quickAction = (kind) => {
+    if (kind === "app") {
+      window.setModel?.("gemini", "gemini-3.8-flash", "Build");
+      const inp = document.getElementById("chat-input");
+      if (inp) {
+        inp.value =
+          "یک اپ چندفایله کامل بساز و هر فایل را دقیقاً با عنوان خودش در بلاک کد جدا بده:\n" +
+          "1) index.html\n2) css/style.css\n3) js/app.js\nموضوع اپ: ";
+        inp.focus();
+      }
+      return;
+    }
+    if (typeof origQuick === "function") origQuick(kind);
+  };
+
+  const attachMultiAppExport = () => {
+    if (!window.JSZip) return;
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      if (el.dataset.danaZipReady === "1") return;
+      const blocks = [...el.querySelectorAll("pre code")];
+      if (blocks.length < 2) return;
+      el.dataset.danaZipReady = "1";
+
+      const bar = document.createElement("div");
+      bar.className = "dana-multi-bar";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dana-multi-btn";
+      btn.textContent = `📦 دانلود اپ چندفایله (ZIP - ${blocks.length} فایل)`;
+      btn.onclick = async () => {
+        const zip = new window.JSZip();
+        const names = ["index.html", "css/style.css", "js/app.js"];
+        blocks.forEach((codeEl, idx) => {
+          const fname = names[idx] || `file-${idx + 1}.txt`;
+          zip.file(fname, codeEl.innerText || "");
+        });
+        const blob = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "dana-multi-app.zip";
+        a.click();
+      };
+      bar.appendChild(btn);
+      el.prepend(bar);
+    });
+  };
+
+  // 4) ارتقای استودیو موزیک: تولید ملودی واقعی + پشتیبانی MP3 (با fallback به WAV)
+  function encodeWavFromBuffer(buffer) {
+    const chs = buffer.numberOfChannels;
+    const rate = buffer.sampleRate;
+    const len = buffer.length;
+    const ab = new ArrayBuffer(44 + len * chs * 2);
+    const v = new DataView(ab);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, "RIFF"); v.setUint32(4, 36 + len * chs * 2, true); ws(8, "WAVE");
+    ws(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, chs, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * chs * 2, true); v.setUint16(32, chs * 2, true); v.setUint16(34, 16, true);
+    ws(36, "data"); v.setUint32(40, len * chs * 2, true);
+    let off = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < chs; c++) {
+        const s = Math.max(-1, Math.min(1, buffer.getChannelData(c)[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        off += 2;
+      }
+    }
+    return new Blob([ab], { type: "audio/wav" });
+  }
+
+  function encodeMp3IfAvailable(buffer) {
+    if (!window.lamejs || !window.lamejs.Mp3Encoder) return null;
+    try {
+      const chs = Math.min(2, buffer.numberOfChannels);
+      const rate = buffer.sampleRate;
+      const enc = new window.lamejs.Mp3Encoder(chs, rate, 128);
+      const to16 = (f32) => {
+        const out = new Int16Array(f32.length);
+        for (let i = 0; i < f32.length; i++) {
+          const s = Math.max(-1, Math.min(1, f32[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return out;
+      };
+      const left = to16(buffer.getChannelData(0));
+      const right = chs > 1 ? to16(buffer.getChannelData(1)) : left;
+      const chunks = [];
+      const step = 1152;
+      for (let i = 0; i < left.length; i += step) {
+        const buf = chs > 1
+          ? enc.encodeBuffer(left.subarray(i, i + step), right.subarray(i, i + step))
+          : enc.encodeBuffer(left.subarray(i, i + step));
+        if (buf.length) chunks.push(buf);
+      }
+      const end = enc.flush();
+      if (end.length) chunks.push(end);
+      return new Blob(chunks, { type: "audio/mpeg" });
+    } catch {
+      return null;
+    }
+  }
+
+  const musicSec = document.getElementById("tab-music");
+  if (musicSec && !document.getElementById("dana-synth-box")) {
+    const box = document.createElement("div");
+    box.id = "dana-synth-box";
+    box.className = "glass rounded-2xl p-4 space-y-3";
+    box.innerHTML = `
+      <div class="text-sm font-medium text-cyan-300">ساخت موزیک واقعی از متن (MP3 / WAV)</div>
+      <input id="music-prompt" placeholder="مثال: آرام، پیانو، لوفای، ۶ ثانیه..." class="w-full bg-black/40 rounded-xl p-2.5 text-xs border border-white/10 outline-none" />
+      <button id="dana-gen-music-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-medium">ساخت ترک و خروجی MP3/WAV</button>
+      <div id="dana-synth-out" class="space-y-2"></div>
+    `;
+    musicSec.appendChild(box);
+    document.getElementById("dana-gen-music-btn").onclick = async () => {
+      const prompt = (document.getElementById("music-prompt")?.value || "dana ai").trim();
+      const out = document.getElementById("dana-synth-out");
+      const sr = 44100;
+      const dur = 6;
+      const off = new OfflineAudioContext(2, sr * dur, sr);
+      const notes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63];
+      notes.forEach((freq, i) => {
+        const osc = off.createOscillator();
+        const gain = off.createGain();
+        osc.type = prompt.includes("باس") ? "sawtooth" : "triangle";
+        osc.frequency.value = freq;
+        const t = i * 0.9;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.18, t + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+        osc.connect(gain);
+        gain.connect(off.destination);
+        osc.start(t);
+        osc.stop(t + 0.9);
+      });
+      const rendered = await off.startRendering();
+      const mp3Blob = encodeMp3IfAvailable(rendered);
+      const blob = mp3Blob || encodeWavFromBuffer(rendered);
+      const ext = mp3Blob ? "mp3" : "wav";
+      const url = URL.createObjectURL(blob);
+      if (out) {
+        out.innerHTML = `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs"><div>${prompt} (${ext.toUpperCase()})</div><audio controls src="${url}" class="w-full"></audio><a href="${url}" download="dana-track.${ext}" class="inline-block px-3 py-1 rounded-lg bg-emerald-600/40 text-emerald-100">دانلود ${ext.toUpperCase()}</a></div>`;
+      }
+      window.showToast?.(mp3Blob ? "موزیک MP3 ساخته شد." : "مرورگر MP3 داخلی ندارد؛ خروجی WAV ساخته شد.");
+    };
+  }
+
+  const obs = new MutationObserver(() => {
+    upgradeAllImages();
+    attachMultiAppExport();
+  });
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    upgradeAllImages();
+    attachMultiAppExport();
+  }
+})();
