@@ -14,64 +14,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="stylesheet" href="./css/style.css" />
-
-<link rel="stylesheet" href="css/dana-fix.css?v=v84">
-
-<script id="dana-cache-auto-repair">
-(() => {
-  const BUILD_TAG = "2026-12-24-v84";
-  const KEY = "dana_last_build_tag";
-
-  async function purgeAllCaches() {
-    if ("caches" in window) {
-      const names = await caches.keys();
-      await Promise.all(names.map((n) => caches.delete(n)));
-    }
-    if ("serviceWorker" in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      for (const r of regs) {
-        if (r.active) r.active.postMessage({ type: "DANA_PURGE_CACHES" });
-        await r.update().catch(() => {});
-      }
-    }
-  }
-
-  async function manualCacheRepair(reloadAfter = true) {
-    await purgeAllCaches().catch(() => {});
-    try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
-    if (reloadAfter) {
-      const u = new URL(location.href);
-      u.searchParams.set("_fresh", Date.now().toString(36));
-      location.replace(u.toString());
-    }
-  }
-
-  window.danaCacheRepair = manualCacheRepair;
-
-  const prev = (() => { try { return localStorage.getItem(KEY); } catch (_) { return null; } })();
-  if (prev && prev !== BUILD_TAG) {
-    purgeAllCaches().finally(() => {
-      try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
-    });
-  } else {
-    try { localStorage.setItem(KEY, BUILD_TAG); } catch (_) {}
-  }
-
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.addEventListener("message", (ev) => {
-      if (ev.data && ev.data.type === "DANA_SW_UPDATED" && ev.data.version !== BUILD_TAG) {
-        if (!sessionStorage.getItem("dana_sw_reloaded_" + ev.data.version)) {
-          sessionStorage.setItem("dana_sw_reloaded_" + ev.data.version, "1");
-          manualCacheRepair(true);
-        }
-      });
-    navigator.serviceWorker.register("./sw.js?v=v86" + BUILD_TAG, { updateViaCache: "none" }).catch(() => {});
-  }
-})();
-</script>
 </head>
-<body class="min-h-screen flex flex-col select-none">
-<script id="DANA_HARD_RESET_V87">(async()=>{try{if(!sessionStorage.getItem("dana_r87")){sessionStorage.setItem("dana_r87","1");if("serviceWorker"in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}if("caches"in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}location.replace(location.pathname+"?v=v87&_t="+Date.now());}}catch(_){}})();</script>
+<body class="min-h-screen flex flex-col">
   <!-- Top Bar -->
   <header class="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[#0b0d10]/90 backdrop-blur border-b border-white/5">
     <div class="flex items-center gap-2">
@@ -176,7 +120,7 @@
         <div class="text-sm font-medium text-amber-300">تنظیمات و امنیت سرور (اختصاصی ادمین)</div>
         <div class="space-y-1.5">
           <label class="font-semibold text-white/80">آدرس Cloudflare Worker (پروکسی امن)</label>
-          <input id="worker-url" placeholder="https://your-worker.workers.dev" class="w-full bg-black/40 rounded-xl p-2.5 border border-white/10 outline-none" />
+          <input id="worker-url" placeholder="https://dana-ai.dlrba.workers.dev" class="w-full bg-black/40 rounded-xl p-2.5 border border-white/10 outline-none" />
         </div>
         <div class="space-y-1.5">
           <label class="font-semibold text-white/80">توکن ادمین سمت سرور (ADMIN_TOKEN)</label>
@@ -274,40 +218,38 @@
     <button id="menu-delete" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 text-rose-400">حذف</button>
   </div>
 
-<script src="./js/app.js?v=v86"></script>
-<script src="./js/dana-msg-actions.js?v=v86"></script>
-<script src="./js/dana-upgrades.js?v=v86"></script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=v86').catch(() => {});
-    });
-  }
-</script>
+  <script src="./js/app.js"></script>
+  <script src="./js/dana-msg-actions.js"></script>
+  <script src="./js/dana-upgrades.js"></script>
+  <script src="./js/dana-app-builder.js" defer></script>
 
-
-<script src="./js/dana-app-builder.js?v=v86" defer></script>
-<script src="./js/dana-fix.js?v=v86" defer></script>
-
-<script id="dana-live-err-trap">
-(() => {
-  if (window.__danaErrTrap) return;
-  window.__danaErrTrap = true;
-  function showErr(msg) {
-    try {
-      let box = document.getElementById("dana-err-banner");
-      if (!box) {
-        box = document.createElement("div");
-        box.id = "dana-err-banner";
-        box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:8px 10px;border-radius:10px;font-size:11px;direction:ltr;text-align:left;max-height:110px;overflow:auto;";
-        document.body.appendChild(box);
-      }
-      box.textContent = String(msg).slice(0, 400);
-    } catch (_) {}
-  }
-  window.addEventListener("error", (e) => showErr("ERR: " + (e.message || "") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0)));
-  window.addEventListener("unhandledrejection", (e) => showErr("PROMISE: " + (e.reason && (e.reason.message || e.reason) || "reject")));
-})();
-</script>
+  <script id="dana-live-err-trap">
+  (() => {
+    if (window.__danaErrTrap) return;
+    window.__danaErrTrap = true;
+    function showErr(msg) {
+      try {
+        let box = document.getElementById("dana-err-banner");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "dana-err-banner";
+          box.style.cssText = "position:fixed;left:8px;right:8px;top:60px;z-index:99999;background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:8px 32px 8px 10px;border-radius:10px;font-size:11px;direction:ltr;text-align:left;max-height:110px;overflow:auto;";
+          const close = document.createElement("button");
+          close.textContent = "×";
+          close.style.cssText = "position:absolute;right:8px;top:4px;background:transparent;color:#fecaca;border:0;font-size:16px;cursor:pointer;";
+          close.onclick = () => box.remove();
+          box.appendChild(close);
+          const text = document.createElement("div");
+          text.className = "dana-err-text";
+          box.appendChild(text);
+          document.body.appendChild(box);
+        }
+        box.querySelector(".dana-err-text").textContent = String(msg).slice(0, 400);
+      } catch (_) {}
+    }
+    window.addEventListener("error", (e) => showErr("ERR: " + (e.message || "") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0)));
+    window.addEventListener("unhandledrejection", (e) => showErr("PROMISE: " + ((e.reason && (e.reason.message || e.reason)) || "reject")));
+  })();
+  </script>
 </body>
 </html>
