@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
   <header class="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[#0b0d10]/90 backdrop-blur border-b border-white/5">
     <div class="flex items-center gap-2">
       <button onclick="togglePrivateMode()" title="حالت خصوصی" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/80">
@@ -33,11 +34,13 @@
     </div>
   </header>
 
+  <!-- SW Update Banner -->
   <div id="update-banner" class="hidden bg-teal-900/90 border-b border-teal-500/30 px-4 py-2 text-xs flex items-center justify-between">
     <span>نسخه جدید Dana ai آماده است.</span>
     <button onclick="applySwUpdate()" class="px-3 py-1 rounded-lg bg-teal-500 text-black font-semibold">به‌روزرسانی</button>
   </div>
 
+  <!-- Owner-only Nav -->
   <nav id="owner-nav" class="owner-only gap-1 px-3 py-2 bg-[#10141b] border-b border-white/10 overflow-x-auto text-xs">
     <button onclick="switchTab('chat')" class="px-3 py-1.5 rounded-lg bg-white/10">چت</button>
     <button onclick="switchTab('terminal')" class="px-3 py-1.5 rounded-lg hover:bg-white/10">محاسب / ترمینال</button>
@@ -47,6 +50,7 @@
   </nav>
 
   <main class="flex-1 flex flex-col max-w-3xl w-full mx-auto px-3 pb-36">
+    <!-- CHAT TAB -->
     <section id="tab-chat" class="flex-1 flex flex-col">
       <div id="empty-hero" class="flex-1 flex flex-col items-center justify-center py-20 text-center">
         <img src="./icon.png" alt="Dana ai" class="hero-wm w-24 h-24 rounded-3xl object-cover mb-5" onerror="this.style.display='none'" />
@@ -55,6 +59,7 @@
       <div id="messages-container" class="space-y-5 pt-4"></div>
     </section>
 
+    <!-- TERMINAL / CALCULATOR TAB (Owner only) -->
     <section id="tab-terminal" class="hidden owner-only-block pt-5 space-y-3">
       <div class="glass rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -77,6 +82,7 @@
       </div>
     </section>
 
+    <!-- IMAGE TAB -->
     <section id="tab-image" class="hidden pt-5 space-y-4">
       <div class="glass rounded-2xl p-4 space-y-3">
         <textarea id="image-prompt" rows="3" placeholder="توضیح تصویر..." class="w-full bg-black/40 rounded-xl p-3 text-sm outline-none border border-white/10"></textarea>
@@ -93,6 +99,7 @@
       <div id="image-gallery" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
     </section>
 
+    <!-- MUSIC TAB -->
     <section id="tab-music" class="hidden pt-5 space-y-4">
       <div class="glass rounded-2xl p-4 space-y-3">
         <div class="text-sm font-medium">استودیو موزیک (رندر واقعی WAV)</div>
@@ -107,6 +114,7 @@
       </div>
     </section>
 
+    <!-- SETTINGS TAB (Owner only) -->
     <section id="tab-settings" class="hidden owner-only-block pt-5 space-y-4">
       <div id="admin-private-sections" class="glass rounded-2xl p-4 space-y-4 text-xs">
         <div class="text-sm font-medium text-amber-300">تنظیمات و امنیت سرور (اختصاصی ادمین)</div>
@@ -130,6 +138,7 @@
     </section>
   </main>
 
+  <!-- Floating Chips + Bottom Composer -->
   <div id="composer" class="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#0b0d10] via-[#0b0d10]/95 to-transparent pt-3 pb-4 px-3">
     <div id="attachment-pill" class="max-w-3xl mx-auto mb-1.5 hidden text-[11px] px-3 py-1 rounded-full bg-teal-900/60 border border-teal-500/30 text-teal-200 w-fit flex items-center gap-2">
       <span id="attachment-name"></span>
@@ -166,6 +175,7 @@
     </div>
   </div>
 
+  <!-- History Drawer -->
   <div id="history-drawer" class="fixed inset-0 z-50 hidden bg-black/70 justify-start" onclick="if(event.target===this)closeHistoryDrawer()">
     <div class="glass w-80 max-w-[85vw] h-full p-4 flex flex-col gap-3">
       <div class="flex items-center justify-between"><span class="text-sm font-semibold">تاریخچه گفتگوها</span><button onclick="closeHistoryDrawer()" class="p-1.5 rounded-lg hover:bg-white/10">✕</button></div>
@@ -174,6 +184,7 @@
     </div>
   </div>
 
+  <!-- Live Code Preview Modal -->
   <div id="preview-modal" class="fixed inset-0 z-50 hidden bg-black/80 items-center justify-center p-3">
     <div class="glass w-full max-w-4xl h-[85vh] rounded-2xl flex flex-col overflow-hidden">
       <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10 text-xs"><span class="font-semibold">پیش‌نمایش زنده کد</span><button onclick="closePreviewModal()" class="px-3 py-1 rounded-lg bg-white/10">بستن</button></div>
@@ -181,6 +192,7 @@
     </div>
   </div>
 
+  <!-- Mode & Provider Sheet -->
   <div id="mode-sheet" class="fixed inset-0 z-50 hidden bg-black/70 items-end justify-center" onclick="if(event.target===this)closeModesSheet()">
     <div class="glass w-full max-w-md rounded-t-3xl p-4 space-y-1.5 max-h-[80vh] overflow-y-auto">
       <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-2"></div>
@@ -198,6 +210,7 @@
     </div>
   </div>
 
+  <!-- 3-dot Menu -->
   <div id="msg-menu" class="fixed z-50 hidden glass rounded-2xl p-1.5 text-xs w-44 shadow-xl">
     <button id="menu-preview" class="hidden w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 text-teal-300">پیش‌نمایش زنده کد</button>
     <button id="menu-edit" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10">ویرایش</button>
