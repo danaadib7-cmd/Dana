@@ -1913,3 +1913,157 @@
     scan();
   }
 })();
+
+;(() => {
+  if (window.__danaStep3Core) return;
+  window.__danaStep3Core = true;
+
+  // 1) حذف کادر سیاه واترمارک و تبدیل به متن حک‌شده خالص روی تصویر
+  const style = document.createElement("style");
+  style.id = "dana-step3-style";
+  style.textContent = `
+    .dana-wm-tag,
+    .dana-wm-classic,
+    .dana-wm-neon,
+    .dana-wm-minimal,
+    .dana-img-watermark,
+    .dana-wm-badge {
+      background: transparent !important;
+      background-color: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 4px !important;
+      border-radius: 0 !important;
+      color: rgba(255, 255, 255, 0.92) !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.6px !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75) !important;
+    }
+    .dana-wm-btn.active[data-mode="neon"],
+    .dana-wm-tag.dana-wm-neon {
+      color: #a7f3d0 !important;
+      text-shadow: 0 0 8px rgba(16, 185, 129, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95) !important;
+    }
+    .dana-wm-btn.active[data-mode="minimal"],
+    .dana-wm-tag.dana-wm-minimal {
+      color: rgba(248, 250, 252, 0.78) !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    /* 2) اتصال فاز نقطه‌چین سه‌رنگ به وضعیت واقعی درخواست */
+    .dana-dots[data-dana-phase="build"] { animation-duration: 0.85s !important; filter: hue-rotate(15deg) saturate(1.25); }
+    .dana-dots[data-dana-phase="expert"] { animation-duration: 2.2s !important; filter: hue-rotate(-20deg) brightness(1.08); }
+    .dana-dots[data-dana-phase="image"] { gap: 11px !important; filter: saturate(1.4); }
+    .dana-dots[data-dana-phase="fast"] { animation-duration: 1.25s !important; }
+  `;
+  document.head?.appendChild(style);
+
+  // علامت‌گذاری دکمه‌های حالت واترمارک برای هماهنگی بدون باکس
+  const tagWatermarkButtons = () => {
+    document.querySelectorAll(".dana-wm-controls").forEach((ctrl) => {
+      const btns = [...ctrl.querySelectorAll(".dana-wm-btn")];
+      const modes = ["classic", "neon", "minimal"];
+      btns.forEach((b, i) => {
+        if (!b.dataset.mode) b.dataset.mode = modes[i] || "classic";
+      });
+    });
+  };
+
+  // 3) تضمین وجود هم‌زمان دکمه‌های «پیش‌نمایش زنده» و «دانلود ZIP»
+  function extractBlocks(el) {
+    const blocks = [...el.querySelectorAll("pre code")];
+    if (blocks.length < 2) return null;
+    const defaults = ["index.html", "css/style.css", "js/app.js"];
+    return blocks.map((codeEl, idx) => {
+      const headText = codeEl.closest(".dana-code-block")?.querySelector(".dana-code-head span")?.textContent || "";
+      const match = headText.match(/(index\.html|style\.css|css\/style\.css|app\.js|js\/app\.js|[\w.-]+\.(?:html|css|js|json))/i);
+      return { name: match ? match[1] : (defaults[idx] || `file-${idx + 1}.txt`), content: codeEl.innerText || "" };
+    });
+  }
+
+  function openPreview(files) {
+    const modal = document.getElementById("preview-modal");
+    const iframe = document.getElementById("preview-iframe");
+    if (!modal || !iframe) return;
+    const html = files.find((f) => f.name.endsWith(".html"))?.content || "<div id='app'></div>";
+    const css = files.find((f) => f.name.endsWith(".css"))?.content || "";
+    const js = files.find((f) => f.name.endsWith(".js"))?.content || "";
+    let doc = html;
+    if (css) doc = doc.includes("</head>") ? doc.replace("</head>", `<style>${css}</style></head>`) : `<style>${css}</style>${doc}`;
+    if (js) doc = doc.includes("</body>") ? doc.replace("</body>", `<script>${js}<\/script></body>`) : `${doc}<script>${js}<\/script>`;
+    iframe.srcdoc = doc;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    modal.style.display = "flex";
+  }
+
+  function ensurePreviewAndZipButtons() {
+    document.querySelectorAll('[data-role="assistant"]').forEach((el) => {
+      const files = extractBlocks(el);
+      if (!files) return;
+
+      let bar = el.querySelector(".dana-step1-bar, .dana-step3-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "dana-step3-bar flex flex-wrap gap-1.5 my-2";
+        el.prepend(bar);
+      }
+
+      if (!bar.querySelector('[data-dana-preview="1"]')) {
+        const pBtn = document.createElement("button");
+        pBtn.type = "button";
+        pBtn.dataset.danaPreview = "1";
+        pBtn.className = "dana-step1-btn";
+        pBtn.textContent = "▶ پیش‌نمایش زنده";
+        pBtn.onclick = () => openPreview(files);
+        bar.prepend(pBtn);
+      }
+
+      if (window.JSZip && !bar.querySelector('[data-dana-zip="1"]') && !bar.textContent.includes("ZIP")) {
+        const zBtn = document.createElement("button");
+        zBtn.type = "button";
+        zBtn.dataset.danaZip = "1";
+        zBtn.className = "dana-step1-btn";
+        zBtn.textContent = `📦 دانلود ZIP (${files.length} فایل)`;
+        zBtn.onclick = async () => {
+          const zip = new window.JSZip();
+          files.forEach((f) => zip.file(f.name, f.content));
+          const blob = await zip.generateAsync({ type: "blob" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "dana-multi-app.zip";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          window.showToast?.("فایل ZIP آماده شد.");
+        };
+        bar.appendChild(zBtn);
+      }
+    });
+  }
+
+  // همگام‌سازی فاز نقطه‌چین با حالت انتخاب‌شده کاربر
+  const syncDotPhase = () => {
+    const modeLabel = (document.getElementById("mode-label")?.textContent || "Fast").trim().toLowerCase();
+    const activeTab = document.getElementById("tab-image") && !document.getElementById("tab-image").classList.contains("hidden");
+    const phase = activeTab ? "image" : modeLabel.includes("build") ? "build" : modeLabel.includes("expert") ? "expert" : "fast";
+    document.querySelectorAll(".dana-dots").forEach((d) => {
+      d.dataset.danaPhase = phase;
+    });
+  };
+
+  const runAll = () => {
+    tagWatermarkButtons();
+    ensurePreviewAndZipButtons();
+    syncDotPhase();
+  };
+
+  const obs = new MutationObserver(runAll);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    runAll();
+  }
+  setInterval(syncDotPhase, 1000);
+})();
