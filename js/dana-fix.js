@@ -464,3 +464,123 @@
   }
   setTimeout(unlockControls, 500);
 })();
+
+// === DANA_ROOT_FIX_V84 ===
+(() => {
+  if (window.__danaRootFixV84) return;
+  window.__danaRootFixV84 = true;
+
+  const WORKER_URL = "https://dana-ai.dlrba.workers.dev";
+
+  function banner(msg) {
+    try {
+      let el = document.getElementById("dana-err-banner");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "dana-err-banner";
+        el.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:8px 10px;border-radius:10px;font-size:11px;direction:ltr;text-align:left;max-height:110px;overflow:auto;";
+        document.body.appendChild(el);
+      }
+      el.textContent = String(msg).slice(0, 400);
+    } catch (_) {}
+  }
+
+  window.addEventListener("error", (e) => {
+    banner("ERR: " + (e.message || "") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0));
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    banner("PROMISE: " + (e.reason && (e.reason.message || e.reason) || "reject"));
+  });
+
+  const stubs = {
+    switchTab(tab) {
+      document.querySelectorAll("[data-tab-panel], .tab-panel, [id^='panel-']").forEach((p) => {
+        const match = p.id.endsWith("-" + tab) || p.dataset.tabPanel === tab;
+        p.classList.toggle("hidden", !match);
+      });
+    },
+    openModeSheet() {
+      const m = document.getElementById("mode-sheet") || document.querySelector("[data-mode-sheet]");
+      if (m) m.classList.remove("hidden");
+    },
+    closeModeSheet() {
+      const m = document.getElementById("mode-sheet") || document.querySelector("[data-mode-sheet]");
+      if (m) m.classList.add("hidden");
+    },
+    togglePrivateMode() {
+      const cur = localStorage.getItem("dana_private_mode") === "1";
+      localStorage.setItem("dana_private_mode", cur ? "0" : "1");
+      const lbl = document.getElementById("private-label");
+      if (lbl) lbl.textContent = cur ? "خصوصی" : "خصوصی روشن";
+    },
+    startNewChat() {
+      const box = document.getElementById("messages") || document.querySelector("[data-messages], main");
+      if (box) box.innerHTML = "";
+      const inp = document.getElementById("chat-input") || document.getElementById("prompt-input") || document.querySelector("textarea");
+      if (inp) { inp.value = ""; inp.focus(); }
+    },
+    applySwUpdate() {
+      if (typeof window.danaCacheRepair === "function") window.danaCacheRepair(true);
+      else location.reload();
+    },
+    toggleVoiceInput() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const inp = document.getElementById("chat-input") || document.getElementById("prompt-input") || document.querySelector("textarea");
+      if (!SR) { banner("مرورگر از میکروفون پشتیبانی نمی‌کند."); return; }
+      const rec = new SR();
+      rec.lang = "fa-IR";
+      rec.onresult = (ev) => {
+        const t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+        if (inp && t) inp.value = (inp.value ? inp.value + " " : "") + t;
+      };
+      rec.onerror = (ev) => banner("MIC: " + (ev.error || "error"));
+      rec.start();
+    },
+    async sendMessage() {
+      const inp = document.getElementById("chat-input") || document.getElementById("prompt-input") || document.querySelector("textarea");
+      const text = (inp && inp.value ? inp.value : "").trim();
+      if (!text) return;
+      const box = document.getElementById("messages") || document.querySelector("[data-messages], main") || document.body;
+      const u = document.createElement("div");
+      u.style.cssText = "margin:8px;padding:10px 12px;border-radius:12px;background:#164e63;color:#ecfeff;white-space:pre-wrap;";
+      u.textContent = text;
+      box.appendChild(u);
+      if (inp) inp.value = "";
+      const b = document.createElement("div");
+      b.style.cssText = "margin:8px;padding:10px 12px;border-radius:12px;background:#1f2937;color:#f9fafb;white-space:pre-wrap;";
+      b.textContent = "در حال دریافت پاسخ...";
+      box.appendChild(b);
+      try {
+        const url = (localStorage.getItem("dana_worker_url") || WORKER_URL).replace(/\/+$/, "");
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: text, stream: false, lang: "fa" })
+        });
+        const raw = await res.text();
+        b.textContent = res.ok ? (raw || "پاسخ خالی") : ("خطای سرور (" + res.status + "): " + raw.slice(0, 200));
+      } catch (err) {
+        b.textContent = "خطای اتصال: " + (err && err.message ? err.message : err);
+      }
+    }
+  };
+
+  for (const [k, fn] of Object.entries(stubs)) {
+    if (typeof window[k] !== "function") window[k] = fn;
+  }
+
+  function enableButtons() {
+    const sendBtn = document.getElementById("send-btn");
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.removeAttribute("aria-disabled");
+      sendBtn.style.pointerEvents = "auto";
+      sendBtn.style.opacity = "1";
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", enableButtons, { once: true });
+  } else {
+    enableButtons();
+  }
+})();

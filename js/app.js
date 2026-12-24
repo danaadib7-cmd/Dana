@@ -378,7 +378,7 @@
       b.className = "dana-chip-card";
       b.textContent = it.label;
       b.onclick = () => {
-        const inp = $("chat-input");
+        const inp = $("chat-input") || document.getElementById("prompt-input") || document.querySelector("textarea");
         if (!inp) return;
         inp.value = it.prompt;
         inp.focus();
