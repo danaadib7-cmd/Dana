@@ -1935,3 +1935,78 @@
     run();
   }
 })();
+
+;(() => {
+  if (window.__danaStep5FitAndWm) return;
+  window.__danaStep5FitAndWm = true;
+
+  const st = document.createElement("style");
+  st.id = "dana-step5-fit-wm-style";
+  st.textContent = `
+    #messages-container img,
+    #tab-image img,
+    .dana-wm-frame,
+    .dana-img-wrap {
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      overflow: hidden !important;
+    }
+    #messages-container img,
+    #tab-image img,
+    .dana-wm-frame img,
+    .dana-img-wrap img {
+      width: 100% !important;
+      max-height: 62vh !important;
+      height: auto !important;
+      object-fit: contain !important;
+      display: block !important;
+    }
+    #preview-modal iframe,
+    #preview-iframe {
+      max-width: 100% !important;
+      max-height: 75vh !important;
+      box-sizing: border-box !important;
+    }
+    [data-role="assistant"] .dana-wm-tag,
+    [data-role="assistant"] .dana-img-watermark,
+    [data-role="assistant"] .dana-wm-badge,
+    [data-role="assistant"] [class*="watermark"],
+    [data-role="assistant"] [class*="wm-"] {
+      background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      color: rgba(255, 255, 255, 0.96) !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 10px rgba(0, 0, 0, 0.9) !important;
+    }
+  `;
+  document.head?.appendChild(st);
+
+  const stripWmBoxes = () => {
+    document.querySelectorAll(
+      '.dana-wm-tag, .dana-wm-classic, .dana-wm-neon, .dana-wm-minimal, .dana-img-watermark, .dana-wm-badge, [class*="watermark"], [class*="wm-"]'
+    ).forEach((el) => {
+      if (el.classList?.contains("dana-wm-btn") || el.classList?.contains("dana-wm-controls") || el.classList?.contains("dana-wm-frame")) return;
+      el.style.setProperty("background", "transparent", "important");
+      el.style.setProperty("background-color", "transparent", "important");
+      el.style.setProperty("background-image", "none", "important");
+      el.style.setProperty("border", "none", "important");
+      el.style.setProperty("box-shadow", "none", "important");
+      el.style.setProperty("backdrop-filter", "none", "important");
+      el.style.setProperty("padding", "0", "important");
+      el.style.setProperty("border-radius", "0", "important");
+    });
+  };
+
+  const obs = new MutationObserver(stripWmBoxes);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    stripWmBoxes();
+  }
+})();
