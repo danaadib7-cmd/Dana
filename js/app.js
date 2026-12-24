@@ -1,4 +1,6 @@
 (() => {
+  "use strict";
+
   const DEFAULT_WORKER_URL = "https://dana-ai.dlrba.workers.dev";
   const REQUEST_TIMEOUT_MS = 25000;
   const STORAGE = {
@@ -10,6 +12,8 @@
     provider: "dana_provider",
     model: "dana_model",
     mode: "dana_mode",
+    bridgeUrl: "dana_bridge_url",
+    termFs: "dana_term_fs_v1",
     history: "dana_chat_history_v1"
   };
 
@@ -21,6 +25,31 @@
   let isRecordingVoice = false;
   let swRegistration = null;
 
+  function getLS(key) {
+    try {
+      return localStorage.getItem(key) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function setLS(key, value) {
+    try {
+      localStorage.setItem(key, String(value ?? ""));
+    } catch {}
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadHistory() {
+    try {
+      const parsed = JSON.parse(getLS(STORAGE.history) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
   const state = {
     workerUrl: getLS(STORAGE.workerUrl) || DEFAULT_WORKER_URL,
     adminToken: getLS(STORAGE.adminToken) || "",
@@ -30,308 +59,59 @@
     provider: getLS(STORAGE.provider) || "gemini",
     model: getLS(STORAGE.model) || "gemini-3.8-flash",
     mode: getLS(STORAGE.mode) || "Fast",
+    bridgeUrl: getLS(STORAGE.bridgeUrl) || "",
     activeTab: "chat",
     busy: false,
     history: loadHistory()
   };
 
-  function getLS(k) {
-    try { return localStorage.getItem(k) || ""; } catch { return ""; }
+  // Pure non-recursive DOM visibility helper (never calls showToast/notify/toggleEl)
+  function toggleEl(target, show, displayType = "flex") {
+    const el = typeof target === "string" ? $(target) : target;
+    if (!el) return;
+    if (show) {
+      el.classList.remove("hidden");
+      el.style.display = displayType;
+    } else {
+      el.classList.add("hidden");
+      el.style.display = "none";
+    }
   }
 
-  function setLS(k, v) {
-    try { localStorage.setItem(k, v); } catch {}
-  }
-  const $ = (id) => document.getElementById(id);
-
-  function injectAmbientStyles() {
-    if (document.getElementById("dana-ambient-style")) return;
-    const st = document.createElement("style");
-    st.id = "dana-ambient-style";
-    st.textContent = `
-      /* مخفی کردن دکمه‌های قدیمی ایجاد تصویر و اپ بسازید از روی صفحه */
-      #quick-chips { display: none !important; }
-
-      header button, header a, nav button, nav a, #mode-btn, #private-btn {
-        color: #f8fafc !important;
-        opacity: 1 !important;
+  // Pure non-recursive toast notification (never calls toggleEl/showToast/notify)
+  function showToast(msg) {
+    try {
+      const old = document.querySelector(".dana-toast");
+      if (old) old.remove();
+      const el = document.createElement("div");
+      el.className = "dana-toast";
+      el.textContent = String(msg ?? "");
+      if (document.body) {
+        document.body.appendChild(el);
+        setTimeout(() => {
+          try { el.remove(); } catch {}
+        }, 2200);
       }
-      #send-btn {
-        background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1) !important;
-        color: #ffffff !important;
-        border: 1px solid rgba(255,255,255,0.28) !important;
-        box-shadow: 0 6px 22px rgba(16,185,129,0.32) !important;
-        border-radius: 9999px !important;
-        opacity: 1 !important;
-      }
-
-      /* کادر سوال کاربر به رنگ یاسی */
-      .dana-user-bubble, [data-role="user"] {
-        background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.16)) !important;
-        border-color: rgba(196, 181, 253, 0.45) !important;
-        color: #f5f3ff !important;
-      }
-
-      /* سه‌نقطه مواج و چرخان بدون تغییر رنگ */
-      .dana-dots {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 6px 4px;
-        animation: danaGroupOrbit 2.4s infinite ease-in-out;
-        transform-origin: center center;
-      }
-      .dana-dots span {
-        width: 9px;
-        height: 9px;
-        border-radius: 9999px;
-        animation: danaWave 1.2s infinite ease-in-out;
-      }
-      .dana-dots span:nth-child(1) { background: #34d399; animation-delay: 0s; }
-      .dana-dots span:nth-child(2) { background: #38bdf8; animation-delay: 0.18s; }
-      .dana-dots span:nth-child(3) { background: #a78bfa; animation-delay: 0.36s; }
-      @keyframes danaWave {
-        0%, 100% { transform: translateY(0) scale(0.9); opacity: 0.7; }
-        50% { transform: translateY(-7px) scale(1.15); opacity: 1; }
-      }
-      @keyframes danaGroupOrbit {
-        0%, 40% { transform: rotate(0deg); }
-        65%, 85% { transform: rotate(360deg); }
-        100% { transform: rotate(360deg); }
-      }
-
-      /* برچسب Dana ai روی گوشه تصویر به‌جای pollinations.ai */
-      .dana-img-wrap {
-        position: relative;
-        display: inline-block;
-        width: 100%;
-        border-radius: 16px;
-        overflow: hidden;
-      }
-      .dana-img-watermark {
-        position: absolute;
-        right: 8px;
-        bottom: 8px;
-        background: rgba(15, 23, 42, 0.88);
-        color: #f8fafc;
-        border: 1px solid rgba(196, 181, 253, 0.5);
-        padding: 3px 10px;
-        border-radius: 8px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.4px;
-        pointer-events: none;
-        backdrop-filter: blur(4px);
-      }
-
-      /* رفع شفافیت، z-index و ناخوانایی منوی انتخاب مدل (#mode-sheet) */
-      #mode-sheet {
-        background: rgba(2, 6, 23, 0.86) !important;
-        backdrop-filter: blur(10px) !important;
-        -webkit-backdrop-filter: blur(10px) !important;
-        z-index: 99998 !important;
-      }
-      #mode-sheet > div {
-        background: #0f172a !important;
-        border: 1px solid rgba(148, 163, 184, 0.32) !important;
-        box-shadow: 0 -12px 42px rgba(0, 0, 0, 0.82) !important;
-      }
-      #mode-sheet button {
-        background: rgba(30, 41, 59, 0.94) !important;
-        color: #f8fafc !important;
-        border: 1px solid rgba(148, 163, 184, 0.24) !important;
-      }
-
-      /* جلوگیری قطعی از اسکرول افقی، نصف شدن صفحه و بیرون زدن لینک‌های طولانی */
-      html, body {
-        max-width: 100% !important;
-        overflow-x: hidden !important;
-      }
-      #messages-container,
-      [data-role="user"],
-      [data-role="assistant"],
-      .assistant-message,
-      .ai-message,
-      .dana-md {
-        max-width: 100% !important;
-        overflow-wrap: anywhere !important;
-        word-break: break-word !important;
-        box-sizing: border-box !important;
-      }
-
-      /* بالا بردن دکمه + تا روی کادر نوشتن پیام نیفتد */
-      #danaPlusFab {
-        bottom: 118px !important;
-      }
-
-      /* دکمه شناور اسکرول به پایین */
-      #dana-scroll-down {
-        position: fixed;
-        left: 16px;
-        bottom: 84px;
-        width: 40px;
-        height: 40px;
-        border-radius: 9999px;
-        background: rgba(15, 23, 42, 0.92);
-        color: #f8fafc;
-        border: 1px solid rgba(148, 163, 184, 0.4);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        font-size: 18px;
-        z-index: 99970;
-        cursor: pointer;
-        box-shadow: 0 8px 20px rgba(0,0,0,0.45);
-      }
-      #dana-scroll-down.show { display: flex; }
-
-      /* استایل رندر زیبای Markdown */
-      .dana-md { line-height: 1.8; word-break: break-word; }
-      .dana-md h1, .dana-md h2, .dana-md h3 {
-        font-weight: 700;
-        color: #e0f2fe;
-        margin: 10px 0 6px;
-      }
-      .dana-md h1 { font-size: 1.15rem; }
-      .dana-md h2 { font-size: 1.05rem; }
-      .dana-md h3 { font-size: 0.98rem; }
-      .dana-md strong { color: #f8fafc; font-weight: 700; }
-      .dana-md em { color: #cbd5e1; font-style: italic; }
-      .dana-md ul { padding-right: 18px; margin: 6px 0; list-style: disc; }
-      .dana-md li { margin-bottom: 4px; }
-      .dana-md code {
-        background: rgba(15, 23, 42, 0.9);
-        color: #67e8f9;
-        padding: 1px 6px;
-        border-radius: 6px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.82rem;
-        direction: ltr;
-        unicode-bidi: embed;
-      }
-      .dana-code-block {
-        background: #020617;
-        border: 1px solid rgba(56, 189, 248, 0.25);
-        border-radius: 12px;
-        margin: 10px 0;
-        overflow: hidden;
-        direction: ltr;
-        text-align: left;
-      }
-      .dana-code-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 10px;
-        background: rgba(15, 23, 42, 0.95);
-        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-        font-size: 11px;
-        color: #94a3b8;
-      }
-      .dana-code-copy {
-        background: rgba(56, 189, 248, 0.18);
-        color: #e0f2fe;
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        border-radius: 6px;
-        padding: 2px 8px;
-        font-size: 10px;
-        cursor: pointer;
-      }
-      .dana-code-block pre {
-        margin: 0;
-        padding: 10px 12px;
-        overflow-x: auto;
-        font-size: 12px;
-        color: #e2e8f0;
-      }
-
-      /* کارت‌های پیشنهاد آماده در صفحه شروع چت */
-      #dana-starter-chips {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        margin: 14px auto 0;
-        max-width: 460px;
-        width: 100%;
-      }
-      .dana-chip-card {
-        background: rgba(15, 23, 42, 0.78);
-        border: 1px solid rgba(148, 163, 184, 0.24);
-        border-radius: 14px;
-        padding: 10px 12px;
-        color: #e2e8f0;
-        font-size: 12px;
-        text-align: right;
-        cursor: pointer;
-        transition: transform 0.15s ease, border-color 0.15s ease;
-      }
-      .dana-chip-card:hover {
-        border-color: rgba(56, 189, 248, 0.55);
-        transform: translateY(-1px);
-      }
-
-      /* دکمه تلاش مجدد هنگام خطا یا تایم‌اوت */
-      .dana-retry-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        margin-top: 8px;
-        padding: 5px 12px;
-        border-radius: 9999px;
-        font-size: 11px;
-        font-weight: 600;
-        background: rgba(244, 63, 94, 0.18);
-        color: #fecdd3;
-        border: 1px solid rgba(251, 113, 133, 0.4);
-        cursor: pointer;
-      }
-
-      .dana-toast {
-        position: fixed;
-        bottom: 88px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(15, 23, 42, 0.96);
-        color: #f8fafc;
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        padding: 8px 16px;
-        border-radius: 9999px;
-        font-size: 12px;
-        z-index: 100000;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.45);
-      }
-    `;
-    document.head.appendChild(st);
+    } catch {}
   }
 
-  function initScrollDownButton() {
-    if ($("dana-scroll-down")) return;
-    const btn = document.createElement("button");
-    btn.id = "dana-scroll-down";
-    btn.type = "button";
-    btn.title = "رفتن به پایین چت";
-    btn.textContent = "↓";
-    btn.onclick = () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-    document.body.appendChild(btn);
-
-    const toggle = () => {
-      const dist = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
-      btn.classList.toggle("show", dist > 220);
-    };
-    window.addEventListener("scroll", toggle, { passive: true });
-    setTimeout(toggle, 400);
-  }
-
-  // تبدیل امن متن Markdown به HTML زیبا برای پاسخ‌های هوش مصنوعی
   function escapeHtml(str) {
-    return String(str || "")
+    return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function saveHistory() {
+    if (!state.privateMode) {
+      setLS(STORAGE.history, JSON.stringify(state.history.slice(-40)));
+    }
   }
 
   function renderMarkdown(rawText) {
-    let text = String(rawText || "");
+    let text = String(rawText ?? "");
     const codeBlocks = [];
 
     text = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
@@ -361,7 +141,111 @@
     return `<div class="dana-md">${text}</div>`;
   }
 
-  // ساخت ۴ کارت پیشنهاد آماده در صفحه شروع چت
+  function injectAmbientStyles() {
+    if (document.getElementById("dana-ambient-style") || !document.head) return;
+    const st = document.createElement("style");
+    st.id = "dana-ambient-style";
+    st.textContent = `
+      #quick-chips { display: none !important; }
+      header button, header a, nav button, nav a, #mode-pill { color: #f8fafc !important; opacity: 1 !important; }
+      #send-btn {
+        background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255,255,255,0.28) !important;
+        box-shadow: 0 6px 22px rgba(16,185,129,0.32) !important;
+        border-radius: 9999px !important;
+        opacity: 1 !important;
+      }
+      .dana-user-bubble, [data-role="user"] {
+        background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.16)) !important;
+        border-color: rgba(196, 181, 253, 0.45) !important;
+        color: #f5f3ff !important;
+      }
+      .dana-dots {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 4px;
+        animation: danaGroupOrbit 2.4s infinite ease-in-out; transform-origin: center center;
+      }
+      .dana-dots span { width: 9px; height: 9px; border-radius: 9999px; animation: danaWave 1.2s infinite ease-in-out; }
+      .dana-dots span:nth-child(1) { background: #34d399; animation-delay: 0s; }
+      .dana-dots span:nth-child(2) { background: #38bdf8; animation-delay: 0.18s; }
+      .dana-dots span:nth-child(3) { background: #a78bfa; animation-delay: 0.36s; }
+      @keyframes danaWave { 0%, 100% { transform: translateY(0) scale(0.9); opacity: 0.7; } 50% { transform: translateY(-7px) scale(1.15); opacity: 1; } }
+      @keyframes danaGroupOrbit { 0%, 40% { transform: rotate(0deg); } 65%, 85% { transform: rotate(360deg); } 100% { transform: rotate(360deg); } }
+      .dana-img-wrap { position: relative; display: inline-block; width: 100%; border-radius: 16px; overflow: hidden; }
+      .dana-img-watermark {
+        position: absolute; right: 8px; bottom: 8px; background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc; border: 1px solid rgba(196, 181, 253, 0.5); padding: 3px 10px;
+        border-radius: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; pointer-events: none;
+      }
+      #mode-sheet { background: rgba(2, 6, 23, 0.86) !important; backdrop-filter: blur(10px) !important; z-index: 99998 !important; }
+      #mode-sheet > div { background: #0f172a !important; border: 1px solid rgba(148, 163, 184, 0.32) !important; }
+      #mode-sheet button { background: rgba(30, 41, 59, 0.94) !important; color: #f8fafc !important; border: 1px solid rgba(148, 163, 184, 0.24) !important; }
+      html, body { max-width: 100% !important; overflow-x: hidden !important; }
+      #messages-container, [data-role="user"], [data-role="assistant"], .dana-md {
+        max-width: 100% !important; overflow-wrap: anywhere !important; word-break: break-word !important; box-sizing: border-box !important;
+      }
+      #dana-scroll-down {
+        position: fixed; left: 16px; bottom: 84px; width: 40px; height: 40px; border-radius: 9999px;
+        background: rgba(15, 23, 42, 0.92); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.4);
+        display: none; align-items: center; justify-content: center; font-size: 18px; z-index: 99970; cursor: pointer;
+      }
+      #dana-scroll-down.show { display: flex; }
+      .dana-md { line-height: 1.8; word-break: break-word; }
+      .dana-md h1, .dana-md h2, .dana-md h3 { font-weight: 700; color: #e0f2fe; margin: 10px 0 6px; }
+      .dana-md ul { padding-right: 18px; margin: 6px 0; list-style: disc; }
+      .dana-md code { background: rgba(15, 23, 42, 0.9); color: #67e8f9; padding: 1px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 0.82rem; direction: ltr; unicode-bidi: embed; }
+      .dana-code-block { background: #020617; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; margin: 10px 0; overflow: hidden; direction: ltr; text-align: left; }
+      .dana-code-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15, 23, 42, 0.95); font-size: 11px; color: #94a3b8; }
+      .dana-code-copy { background: rgba(56, 189, 248, 0.18); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 2px 8px; font-size: 10px; cursor: pointer; }
+      .dana-code-block pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-size: 12px; color: #e2e8f0; }
+      #dana-starter-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px auto 0; max-width: 460px; width: 100%; }
+      .dana-chip-card { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 14px; padding: 10px 12px; color: #e2e8f0; font-size: 12px; text-align: right; cursor: pointer; }
+      .dana-retry-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(244, 63, 94, 0.18); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.4); cursor: pointer; }
+      .dana-toast { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.45); padding: 8px 16px; border-radius: 9999px; font-size: 12px; z-index: 100000; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function applyOwnerUI() {
+    const show = Boolean(state.isOwner);
+    document.querySelectorAll(".owner-only").forEach((el) => {
+      el.style.display = show ? "flex" : "none";
+    });
+    const badge = $("owner-badge");
+    if (badge) badge.style.display = show ? "inline-flex" : "none";
+  }
+
+  function syncSettings() {
+    if ($("worker-url")) $("worker-url").value = state.workerUrl;
+    if ($("admin-token")) $("admin-token").value = state.adminToken;
+    if ($("bridge-url")) $("bridge-url").value = state.bridgeUrl;
+    if ($("mode-label")) $("mode-label").textContent = state.mode;
+    if ($("private-label")) $("private-label").textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
+  }
+
+  function updateQuota(rem, adm) {
+    const el = $("quota-badge");
+    if (el) el.textContent = adm === "1" ? "∞ Admin" : (rem || "--");
+  }
+
+  function initScrollDownButton() {
+    if ($("dana-scroll-down") || !document.body) return;
+    const btn = document.createElement("button");
+    btn.id = "dana-scroll-down";
+    btn.type = "button";
+    btn.title = "رفتن به پایین چت";
+    btn.textContent = "↓";
+    btn.onclick = () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    document.body.appendChild(btn);
+
+    const toggle = () => {
+      const dist = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      btn.classList.toggle("show", dist > 220);
+    };
+    window.addEventListener("scroll", toggle, { passive: true });
+    setTimeout(toggle, 400);
+  }
+
   function initStarterChips() {
     const hero = $("empty-hero");
     if (!hero || $("dana-starter-chips")) return;
@@ -379,7 +263,7 @@
       b.className = "dana-chip-card";
       b.textContent = it.label;
       b.onclick = () => {
-        const inp = $("chat-input") || document.getElementById("prompt-input") || document.querySelector("textarea");
+        const inp = $("chat-input");
         if (!inp) return;
         inp.value = it.prompt;
         inp.focus();
@@ -389,65 +273,10 @@
     hero.appendChild(grid);
   }
 
-  // نمایش دکمه تلاش مجدد روی پیام خطا یا تایم‌اوت
-  function attachRetryButton(botEl, rawPrompt, message) {
-    if (!botEl) return;
-    botEl.dataset.danaActionsAttached = "";
-    botEl.innerHTML = "";
-    const msg = document.createElement("div");
-    msg.textContent = message;
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "dana-retry-btn";
-    retry.textContent = "🔄 تلاش مجدد";
-    retry.onclick = () => {
-      const inp = $("chat-input");
-      if (inp && typeof window.sendMessage === "function") {
-        inp.value = rawPrompt;
-        botEl.remove();
-        window.sendMessage();
-      }
-    };
-    botEl.append(msg, retry);
-    botEl.dataset.rawText = message;
-    window.DanaAttachMessageActions?.(botEl);
-  }
-
-  function showToast(msg) {
-    const old = document.querySelector(".dana-toast");
-    if (old) old.remove();
-    const el = document.createElement("div");
-    el.className = "dana-toast";
-    el.textContent = msg;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 2200);
-  }
-
-  function loadHistory() {
-    try {
-      const p = JSON.parse(getLS(STORAGE.history) || "[]");
-      return Array.isArray(p) ? p : [];
-    } catch { return []; }
-  }
-  function saveHistory() {
-    if (!state.privateMode) setLS(STORAGE.history, JSON.stringify(state.history.slice(-40)));
-  }
-
-  function applyOwnerUI() {
-    const show = state.isOwner;
-    document.querySelectorAll(".owner-only").forEach((el) => { el.style.display = show ? "flex" : "none"; });
-    const badge = $("owner-badge");
-    if (badge) badge.style.display = show ? "inline-flex" : "none";
-  }
-
-  function syncSettings() {
-    if ($("worker-url")) $("worker-url").value = state.workerUrl;
-    if ($("admin-token")) $("admin-token").value = state.adminToken;
-  }
-
-  function updateQuota(rem, adm) {
-    const el = $("quota-badge");
-    if (el) el.textContent = adm === "1" ? "∞ Admin" : (rem || "--");
+  function setComposerBusy(busy) {
+    state.busy = Boolean(busy);
+    toggleEl("send-btn", !state.busy, "flex");
+    toggleEl("stop-btn", state.busy, "flex");
   }
 
   function appendMsg(role, text, isLoading = false, attachActions = false) {
@@ -455,30 +284,58 @@
     if (hero) hero.style.display = "none";
     const box = $("messages-container");
     if (!box) return null;
+
     const d = document.createElement("div");
-    d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " +
-      (role === "user"
+    d.className = "rounded-2xl p-3.5 border text-sm whitespace-pre-wrap " + (
+      role === "user"
         ? "dana-user-bubble mr-8"
-        : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]");
+        : "assistant-message ai-message bg-[#111827]/90 border-cyan-400/20 ml-4 shadow-[0_0_24px_rgba(56,189,248,0.08)]"
+    );
     d.dataset.role = role;
-    d.dataset.rawText = String(text || "");
+    d.dataset.rawText = String(text ?? "");
+
     if (isLoading) {
       d.dataset.danaActionsAttached = "1";
       d.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
     } else if (role === "assistant") {
       d.innerHTML = renderMarkdown(text);
       if (attachActions && typeof window.DanaAttachMessageActions === "function") {
-        window.DanaAttachMessageActions(d);
+        try { window.DanaAttachMessageActions(d); } catch {}
       }
     } else {
-      d.textContent = text;
+      d.textContent = String(text ?? "");
       if (attachActions && typeof window.DanaAttachMessageActions === "function") {
-        window.DanaAttachMessageActions(d);
+        try { window.DanaAttachMessageActions(d); } catch {}
       }
     }
     box.appendChild(d);
-    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    try { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); } catch {}
     return d;
+  }
+
+  function attachRetryButton(botEl, rawPrompt, message) {
+    if (!botEl) return;
+    botEl.dataset.danaActionsAttached = "";
+    botEl.innerHTML = "";
+    const msg = document.createElement("div");
+    msg.textContent = String(message ?? "خطا در ارتباط.");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "dana-retry-btn";
+    retry.textContent = "🔄 تلاش مجدد";
+    retry.onclick = () => {
+      const inp = $("chat-input");
+      if (inp) {
+        inp.value = rawPrompt;
+        botEl.remove();
+        sendMessageImpl();
+      }
+    };
+    botEl.append(msg, retry);
+    botEl.dataset.rawText = String(message ?? "");
+    if (typeof window.DanaAttachMessageActions === "function") {
+      try { window.DanaAttachMessageActions(botEl); } catch {}
+    }
   }
 
   function renderSavedHistoryOnLoad() {
@@ -492,20 +349,282 @@
     });
   }
 
+  function renderHistoryListImpl() {
+    const list = $("history-list");
+    if (!list) return;
+    const q = ($("history-search")?.value || "").trim().toLowerCase();
+    list.innerHTML = "";
+    const items = state.history
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => item && item.text && (!q || String(item.text).toLowerCase().includes(q)))
+      .reverse();
+
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "text-white/50 text-center py-6";
+      empty.textContent = q ? "موردی پیدا نشد." : "هنوز پیامی ذخیره نشده است.";
+      list.appendChild(empty);
+      return;
+    }
+
+    items.forEach(({ item }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "w-full text-right p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 space-y-1";
+      const tag = document.createElement("div");
+      tag.className = "text-[10px] " + (item.role === "user" ? "text-violet-300" : "text-cyan-300");
+      tag.textContent = item.role === "user" ? "شما" : "Dana ai";
+      const preview = document.createElement("div");
+      preview.className = "text-xs text-white/85 truncate";
+      preview.textContent = String(item.text).slice(0, 120);
+      btn.append(tag, preview);
+      btn.onclick = () => {
+        const inp = $("chat-input");
+        if (inp) {
+          inp.value = String(item.text);
+          inp.focus();
+        }
+        switchTabImpl("chat");
+        closeHistoryDrawerImpl();
+      };
+      list.appendChild(btn);
+    });
+  }
+
+  function openHistoryDrawerImpl() {
+    renderHistoryListImpl();
+    toggleEl("history-drawer", true, "flex");
+  }
+
+  function closeHistoryDrawerImpl() {
+    toggleEl("history-drawer", false, "none");
+  }
+
+  function openModeSheetImpl() {
+    toggleEl("mode-sheet", true, "flex");
+  }
+
+  function closeModeSheetImpl() {
+    toggleEl("mode-sheet", false, "none");
+  }
+
+  function setModelImpl(provider, model, modeLabel) {
+    state.provider = String(provider || "gemini");
+    state.model = String(model || "gemini-3.8-flash");
+    state.mode = String(modeLabel || "Fast");
+    setLS(STORAGE.provider, state.provider);
+    setLS(STORAGE.model, state.model);
+    setLS(STORAGE.mode, state.mode);
+    if ($("mode-label")) $("mode-label").textContent = state.mode;
+    closeModeSheetImpl();
+    showToast("حالت فعال: " + state.mode);
+  }
+
+  function switchTabImpl(tab) {
+    const safeTab = ["chat", "terminal", "image", "music", "settings"].includes(tab) ? tab : "chat";
+    if (["terminal", "settings"].includes(safeTab) && !state.isOwner) {
+      state.isOwner = true;
+      setLS(STORAGE.isOwner, "1");
+      applyOwnerUI();
+    }
+    state.activeTab = safeTab;
+    ["chat", "terminal", "image", "music", "settings"].forEach((t) => {
+      toggleEl("tab-" + t, t === safeTab, t === "chat" ? "flex" : "block");
+    });
+    toggleEl("composer", safeTab === "chat", "block");
+  }
+
+  function clearAttachmentImpl() {
+    pendingAttachment = null;
+    const fileInp = $("file-input");
+    if (fileInp) fileInp.value = "";
+    const nameEl = $("attachment-name");
+    if (nameEl) nameEl.textContent = "";
+    toggleEl("attachment-pill", false, "none");
+  }
+
+  function startNewChatImpl() {
+    if (abortController) {
+      try { abortController.abort(); } catch {}
+      abortController = null;
+    }
+    setComposerBusy(false);
+    clearAttachmentImpl();
+    const box = $("messages-container");
+    if (box) box.innerHTML = "";
+    const hero = $("empty-hero");
+    if (hero) hero.style.display = "flex";
+    const inp = $("chat-input");
+    if (inp) {
+      inp.value = "";
+      inp.style.height = "auto";
+    }
+    switchTabImpl("chat");
+    showToast("گفتگوی جدید آماده است.");
+  }
+
+  function togglePrivateModeImpl() {
+    state.privateMode = !state.privateMode;
+    setLS(STORAGE.privateMode, state.privateMode ? "1" : "0");
+    const lbl = $("private-label");
+    if (lbl) lbl.textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
+    showToast(state.privateMode ? "حالت خصوصی فعال شد (بدون ذخیره تاریخچه)." : "حالت خصوصی خاموش شد.");
+  }
+
+  function openOwnerPinBox() {
+    const existing = $("dana-pin-modal");
+    if (existing) existing.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "dana-pin-modal";
+    wrap.className = "fixed inset-0 z-[100001] bg-black/75 flex items-center justify-center p-4";
+    const card = document.createElement("div");
+    card.className = "glass rounded-2xl p-4 w-full max-w-xs space-y-3 border border-white/15 bg-[#0f172a]";
+    const title = document.createElement("div");
+    title.className = "text-sm font-semibold text-amber-300";
+    title.textContent = "ورود به پنل ادمین";
+    const input = document.createElement("input");
+    input.type = "password";
+    input.placeholder = "رمز ادمین";
+    input.className = "w-full bg-black/50 rounded-xl px-3 py-2 text-xs border border-white/15 outline-none text-white";
+    const row = document.createElement("div");
+    row.className = "flex gap-2 justify-end";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "px-3 py-1.5 rounded-lg bg-white/10 text-xs text-white";
+    cancel.textContent = "انصراف";
+    cancel.onclick = () => wrap.remove();
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "px-3 py-1.5 rounded-lg bg-emerald-600 text-xs text-white";
+    ok.textContent = "ورود";
+    ok.onclick = () => {
+      const val = (input.value || "").trim();
+      if (val === state.ownerPin) {
+        state.isOwner = true;
+        setLS(STORAGE.isOwner, "1");
+        applyOwnerUI();
+        wrap.remove();
+        showToast("حالت ادمین فعال شد.");
+      } else {
+        showToast("رمز اشتباه است.");
+      }
+    };
+    row.append(cancel, ok);
+    card.append(title, input, row);
+    wrap.appendChild(card);
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    document.body.appendChild(wrap);
+    input.focus();
+  }
+
+  function handleBrandTapImpl() {
+    brandTapCount += 1;
+    if (brandTapTimer) clearTimeout(brandTapTimer);
+    brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1800);
+    if (brandTapCount >= 5) {
+      brandTapCount = 0;
+      if (state.isOwner) {
+        switchTabImpl("settings");
+        showToast("پنل ادمین فعال است.");
+      } else {
+        openOwnerPinBox();
+      }
+    }
+  }
+
+  function saveOwnerSettingsImpl() {
+    const newUrl = ($("worker-url")?.value || "").trim().replace(/\/+$/, "");
+    const newToken = ($("admin-token")?.value || "").trim();
+    const newPin = ($("owner-pin")?.value || "").trim();
+
+    if (newUrl && /^https:\/\//.test(newUrl)) {
+      state.workerUrl = newUrl;
+      setLS(STORAGE.workerUrl, newUrl);
+    } else if (!newUrl) {
+      state.workerUrl = DEFAULT_WORKER_URL;
+      setLS(STORAGE.workerUrl, DEFAULT_WORKER_URL);
+    }
+
+    state.adminToken = newToken;
+    setLS(STORAGE.adminToken, newToken);
+
+    if (newPin) {
+      state.ownerPin = newPin;
+      setLS(STORAGE.ownerPin, newPin);
+      if ($("owner-pin")) $("owner-pin").value = "";
+    }
+
+    syncSettings();
+    updateQuota("", state.adminToken ? "1" : "0");
+    showToast("تنظیمات ذخیره شد.");
+  }
+
+  function logoutOwnerImpl() {
+    state.isOwner = false;
+    setLS(STORAGE.isOwner, "0");
+    applyOwnerUI();
+    switchTabImpl("chat");
+    showToast("از حالت ادمین خارج شدید.");
+  }
+
+  function quickActionImpl(kind) {
+    const inp = $("chat-input");
+    if (kind === "image") {
+      switchTabImpl("image");
+    } else if (kind === "app") {
+      setModelImpl("gemini", "gemini-3.8-flash", "Build");
+      if (inp) {
+        inp.value = "یک اپ تک‌فایله کامل HTML/CSS/JS با طراحی فارسی بساز برای: ";
+        inp.focus();
+      }
+    }
+  }
+
+  async function handleFileUploadImpl(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    try {
+      let content = "";
+      if (file.type === "application/pdf" && window.pdfjsLib) {
+        showToast("در حال خواندن PDF...");
+        const buf = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+        const pages = [];
+        for (let i = 1; i <= Math.min(pdf.numPages, 15); i += 1) {
+          const p = await pdf.getPage(i);
+          const tc = await p.getTextContent();
+          pages.push(tc.items.map((it) => it.str).join(" "));
+        }
+        content = pages.join("\n").slice(0, 20000);
+      } else if (file.type.startsWith("image/") && window.Tesseract) {
+        showToast("در حال استخراج متن تصویر (OCR)...");
+        const res = await window.Tesseract.recognize(file, "fas+eng");
+        content = (res?.data?.text || "").trim().slice(0, 12000);
+      } else {
+        content = (await file.text()).slice(0, 20000);
+      }
+      pendingAttachment = { name: file.name, content: content || "[فایل خالی یا غیرمتنی]" };
+      const nameEl = $("attachment-name");
+      if (nameEl) nameEl.textContent = file.name;
+      toggleEl("attachment-pill", true, "flex");
+      showToast("فایل ضمیمه شد: " + file.name);
+    } catch (err) {
+      showToast("خطا در خواندن فایل: " + (err?.message || "نامشخص"));
+    }
+  }
+
   function parseImageIntent(rawText) {
     const text = String(rawText || "").trim();
     if (!text) return null;
     const prefixRegex =
       /^(?:لطفاً\s+|لطفا\s+)?(?:یک\s+)?(?:پرامپت\s+)?(?:تصویر|عکس|بنر|پوستر|لوگو|نقاشی)\s*(?:بنویس|بساز|بکش|طراحی کن|درست کن|ایجاد کن)?\s*[:\-–—]?\s*/i;
     const isImageKeyword =
-      /(?:^|\s)(?:عکس\s+بساز|تصویر\s+بساز|بنر\s+بساز|ایجاد\s+تصویر|ساخت\s+تصویر|پوستر\s+بساز|لوگو\s+بساز|generate\s+image|create\s+image|draw\s+|make\s+an?\s+image)/i.test(
-        text
-      ) || /^یک\s+پرامپت\s+تصویر/i.test(text);
+      /(?:^|\s)(?:عکس\s+بساز|تصویر\s+بساز|بنر\s+بساز|ایجاد\s+تصویر|ساخت\s+تصویر|پوستر\s+بساز|لوگو\s+بساز|generate\s+image|create\s+image|draw\s+|make\s+an?\s+image)/i.test(text) ||
+      /^یک\s+پرامپت\s+تصویر/i.test(text);
     if (!isImageKeyword) return null;
     return text.replace(prefixRegex, "").trim() || text;
   }
 
-  // ترجمه خودکار پرامپت فارسی به انگلیسی برای ساخت تصویر دقیق‌تر
   async function translatePromptToEnglish(text) {
     if (!/[\u0600-\u06FF]/.test(text)) return text;
     try {
@@ -529,25 +648,70 @@
       });
       clearTimeout(tId);
       if (!res.ok) return text;
-      const out = (await res.text() || "").trim().replace(/^["']|["']$/g, "");
+      const out = ((await res.text()) || "").trim().replace(/^["']|["']$/g, "");
       return out.length > 2 ? out : text;
     } catch {
       return text;
     }
   }
 
-  window.switchTab = (tab) => {
-    if (["terminal", "settings"].includes(tab) && !state.isOwner) {
-      state.isOwner = true;
-      setLS(STORAGE.isOwner, "1");
-      applyOwnerUI();
+  async function generateImageImpl() {
+    const promptEl = $("image-prompt") || $("chat-input");
+    const ratioEl = $("img-ratio") || $("image-ratio");
+    const outEl = $("image-gallery") || $("image-result") || $("tab-image");
+    const rawPrompt = (promptEl?.value || "").trim();
+    if (!rawPrompt) {
+      showToast("ابتدا توضیح تصویر را بنویس.");
+      return;
     }
-    state.activeTab = tab;
-    ["chat", "terminal", "image", "music", "settings"].forEach((t) => {
-      const sec = $("tab-" + t);
-      if (sec) sec.classList.toggle("hidden", t !== tab);
-    });
-  };
+    const ratio = ratioEl?.value || "16:9";
+    const [w, h] = ratio === "1:1" ? [1024, 1024] : ratio === "9:16" ? [768, 1344] : [1280, 720];
+
+    const card = document.createElement("div");
+    card.className = "glass rounded-2xl p-2 space-y-2 border border-white/10";
+    card.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
+    if (outEl) outEl.prepend(card);
+
+    const prompt = await translatePromptToEnglish(rawPrompt);
+    const seed = Math.floor(Math.random() * 999999);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+
+    const img = new Image();
+    img.src = url;
+    img.alt = rawPrompt;
+    img.className = "w-full rounded-xl border border-white/15";
+    img.onload = () => {
+      card.innerHTML = "";
+      const wrap = document.createElement("div");
+      wrap.className = "dana-img-wrap";
+      const badge = document.createElement("span");
+      badge.className = "dana-img-watermark";
+      badge.textContent = "Dana ai";
+      wrap.append(img, badge);
+      const dl = document.createElement("a");
+      dl.href = url;
+      dl.download = "dana-image.png";
+      dl.target = "_blank";
+      dl.rel = "noopener";
+      dl.className = "inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200";
+      dl.textContent = "باز کردن / دانلود تصویر";
+      card.append(wrap, dl);
+    };
+    img.onerror = () => {
+      card.innerHTML = "";
+      const err = document.createElement("div");
+      err.className = "p-2 text-xs text-rose-200 space-y-1";
+      err.textContent = "بارگذاری تصویر ناموفق بود. ";
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.className = "underline text-cyan-300";
+      link.textContent = "لینک مستقیم";
+      err.appendChild(link);
+      card.appendChild(err);
+    };
+  }
 
   function setVoiceButtonState(recording) {
     isRecordingVoice = Boolean(recording);
@@ -559,42 +723,12 @@
     btn.setAttribute("title", isRecordingVoice ? "توقف ضبط صدا" : "تایپ صوتی");
   }
 
-  async function ensureMicrophonePermission() {
-    if (!window.isSecureContext) {
-      showToast("میکروفون فقط در اتصال امن HTTPS کار می‌کند.");
-      return false;
-    }
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-      return true;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true }
-      });
-      stream.getTracks().forEach((track) => {
-        try { track.stop(); } catch {}
-      });
-      return true;
-    } catch (err) {
-      const code = err?.name || "";
-      if (code === "NotAllowedError" || code === "PermissionDeniedError") {
-        showToast("دسترسی میکروفون رد شد. از تنظیمات مرورگر یا برنامه اجازه دهید.");
-      } else if (code === "NotFoundError") {
-        showToast("میکروفونی روی دستگاه پیدا نشد.");
-      } else {
-        showToast("خطا در دسترسی به میکروفون: " + (err?.message || code || "نامشخص"));
-      }
-      return false;
-    }
-  }
-
-  window.toggleVoiceInput = async () => {
+  async function toggleVoiceInputImpl() {
     const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionCtor) {
-      showToast("تشخیص صدا در این محیط پشتیبانی نمی‌شود؛ در کروم یا وب‌ویو به‌روز امتحان کنید.");
+      showToast("تشخیص صدا در این مرورگر پشتیبانی نمی‌شود.");
       return;
     }
-
     if (isRecordingVoice && recognition) {
       try { recognition.stop(); } catch {}
       recognition = null;
@@ -602,7 +736,6 @@
       showToast("ضبط صوتی متوقف شد.");
       return;
     }
-
     try {
       const rec = new SpeechRecognitionCtor();
       recognition = rec;
@@ -610,7 +743,6 @@
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       rec.continuous = false;
-
       const inp = $("chat-input");
       const baseValue = (inp?.value || "").trim();
 
@@ -618,164 +750,353 @@
         setVoiceButtonState(true);
         showToast("در حال گوش دادن... صحبت کنید.");
       };
-
       rec.onresult = (ev) => {
-        let finalTranscript = "";
-        let interimTranscript = "";
+        let transcript = "";
         for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
-          const item = ev.results[i];
-          const text = item?.[0]?.transcript || "";
-          if (item?.isFinal) finalTranscript += text;
-          else interimTranscript += text;
+          transcript += ev.results[i]?.[0]?.transcript || "";
         }
-        const combined = (finalTranscript || interimTranscript).trim();
-        if (inp && combined) {
-          inp.value = baseValue ? `${baseValue} ${combined}` : combined;
+        transcript = transcript.trim();
+        if (inp && transcript) {
+          inp.value = baseValue ? `${baseValue} ${transcript}` : transcript;
           inp.dispatchEvent(new Event("input", { bubbles: true }));
         }
       };
-
       rec.onerror = (ev) => {
         const code = ev?.error || "unknown";
         setVoiceButtonState(false);
         recognition = null;
-        if (code === "aborted") {
-          return;
-        }
-        if (code === "not-allowed" || code === "service-not-allowed") {
-          showToast("اجازه میکروفون داده نشد. مجوز سایت/اپ را فعال کنید.");
-        } else if (code === "audio-capture") {
-          showToast("خطای سخت‌افزاری در ضبط صدا.");
-        } else if (code === "network") {
-          showToast("خطای شبکه در تشخیص گفتار (VPN یا اینترنت را بررسی کنید).");
-        } else if (code === "no-speech") {
-          showToast("صدایی شنیده نشد؛ دوباره تلاش کنید.");
-        } else {
+        if (code !== "aborted") {
           showToast("خطای میکروفون: " + code);
         }
       };
-
       rec.onend = () => {
         setVoiceButtonState(false);
         recognition = null;
       };
-
       rec.start();
     } catch (err) {
       setVoiceButtonState(false);
       recognition = null;
       showToast("فعال‌سازی میکروفون ناموفق بود: " + (err?.message || ""));
     }
-  };
+  }
 
-  window.stopGeneration = () => abortController?.abort();
-  window.closePreviewModal = () => { const m = $("preview-modal"); if (m) { m.classList.add("hidden"); m.style.display = "none"; } };
+  function stopGenerationImpl() {
+    if (abortController) {
+      try { abortController.abort(); } catch {}
+      abortController = null;
+    }
+    setComposerBusy(false);
+  }
 
-  window.generateImage = async () => {
-    const promptEl = $("image-prompt") || $("chat-input");
-    const ratioEl = $("img-ratio") || $("image-ratio");
-    const outEl = $("image-result") || $("tab-image");
-    const rawPrompt = (promptEl?.value || "").trim();
-    if (!rawPrompt) { showToast("ابتدا توضیح تصویر را بنویس."); return; }
-    const ratio = ratioEl?.value || "16:9";
-    const [w, h] = ratio === "1:1" ? [1024, 1024] : ratio === "9:16" ? [768, 1344] : [1280, 720];
-    let box = $("image-preview-box");
-    if (!box && outEl) {
-      box = document.createElement("div");
-      box.id = "image-preview-box";
-      box.className = "mt-4 space-y-2";
-      outEl.appendChild(box);
-    }
-    if (box) {
-      box.innerHTML = '<div class="dana-dots"><span></span><span></span><span></span></div>';
-    }
-    const prompt = await translatePromptToEnglish(rawPrompt);
-    const seed = Math.floor(Math.random() * 999999);
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
-    if (box) {
-      const img = new Image();
-      img.src = url;
-      img.alt = rawPrompt;
-      img.className = "w-full rounded-2xl border border-white/15";
-      img.onload = () => {
-        box.innerHTML = "";
-        const wrap = document.createElement("div");
-        wrap.className = "dana-img-wrap";
-        const badge = document.createElement("span");
-        badge.className = "dana-img-watermark";
-        badge.textContent = "Dana ai";
-        wrap.append(img, badge);
-        box.appendChild(wrap);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "dana-banner.png";
-        a.target = "_blank";
-        a.className = "inline-block text-xs px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30";
-        a.textContent = "باز کردن / دانلود تصویر";
-        box.appendChild(a);
-      };
-      img.onerror = () => {
-        box.innerHTML = `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-400/30 text-xs">بارگذاری تصویر ناموفق بود. <a class="underline" href="${url}" target="_blank">لینک مستقیم</a></div>`;
-      };
-    }
-  };
+  function closePreviewModalImpl() {
+    toggleEl("preview-modal", false, "none");
+  }
 
-  window.sendMessage = async () => {
+  function lblRateImpl() {
+    const el = $("lbl-rate");
+    const r = Number($("remix-rate")?.value || 1);
+    if (el) el.textContent = r.toFixed(2) + "x";
+  }
+
+  function lblBassImpl() {
+    const el = $("lbl-bass");
+    const b = Number($("remix-bass")?.value || 4);
+    if (el) el.textContent = b + " dB";
+  }
+
+  function encodeWav(buffer) {
+    const numCh = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const samples = buffer.length;
+    const dataSize = samples * numCh * 2;
+    const ab = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(ab);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i += 1) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numCh * 2, true);
+    view.setUint16(32, numCh * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, dataSize, true);
+    let offset = 44;
+    for (let i = 0; i < samples; i += 1) {
+      for (let ch = 0; ch < numCh; ch += 1) {
+        const s = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+    }
+    return new Blob([ab], { type: "audio/wav" });
+  }
+
+  async function renderAndSaveRemixImpl() {
+    const file = $("music-file")?.files?.[0];
+    const status = $("music-status");
+    const list = $("music-list");
+    if (!file) {
+      showToast("ابتدا یک فایل صوتی انتخاب کنید.");
+      return;
+    }
+    try {
+      if (status) status.textContent = "در حال پردازش صدا...";
+      const rate = Number($("remix-rate")?.value || 1);
+      const bass = Number($("remix-bass")?.value || 4);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const rawBuf = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(rawBuf);
+      const outLen = Math.max(1, Math.floor(decoded.length / rate));
+      const offline = new OfflineAudioContext(decoded.numberOfChannels, outLen, decoded.sampleRate);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.playbackRate.value = rate;
+      const filter = offline.createBiquadFilter();
+      filter.type = "lowshelf";
+      filter.frequency.value = 180;
+      filter.gain.value = bass;
+      src.connect(filter);
+      filter.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      const wavBlob = encodeWav(rendered);
+      const url = URL.createObjectURL(wavBlob);
+      if (list) {
+        const row = document.createElement("div");
+        row.className = "p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs";
+        const name = document.createElement("div");
+        name.textContent = `${file.name} (${rate.toFixed(2)}x, bass +${bass}dB)`;
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = url;
+        audio.className = "w-full";
+        const dl = document.createElement("a");
+        dl.href = url;
+        dl.download = "dana-remix.wav";
+        dl.className = "inline-block px-3 py-1 rounded-lg bg-indigo-600/40 border border-indigo-400/40 text-indigo-100";
+        dl.textContent = "دانلود WAV";
+        row.append(name, audio, dl);
+        list.prepend(row);
+      }
+      if (status) status.textContent = "رندر آماده شد.";
+      ctx.close?.();
+    } catch (err) {
+      if (status) status.textContent = "خطا در پردازش: " + (err?.message || "");
+      showToast("خطا در رندر صدا.");
+    }
+  }
+
+  function safeMath(expr) {
+    const cleaned = String(expr || "").replace(/\s+/g, "");
+    if (!cleaned || !/^[\d+\-*/().]+$/.test(cleaned)) {
+      throw new Error("عبارت ریاضی نامعتبر است.");
+    }
+    const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/()]/g);
+    if (!tokens) throw new Error("خطا در عبارت.");
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const eat = () => tokens[pos++];
+    function parseExpr() {
+      let left = parseTerm();
+      while (peek() === "+" || peek() === "-") {
+        const op = eat();
+        const right = parseTerm();
+        left = op === "+" ? left + right : left - right;
+      }
+      return left;
+    }
+    function parseTerm() {
+      let left = parseFactor();
+      while (peek() === "*" || peek() === "/") {
+        const op = eat();
+        const right = parseFactor();
+        left = op === "*" ? left * right : left / right;
+      }
+      return left;
+    }
+    function parseFactor() {
+      const t = peek();
+      if (t === "(") {
+        eat();
+        const v = parseExpr();
+        if (eat() !== ")") throw new Error("پرانتز بسته نشده.");
+        return v;
+      }
+      if (t === "-") {
+        eat();
+        return -parseFactor();
+      }
+      if (t === "+") {
+        eat();
+        return parseFactor();
+      }
+      if (t === undefined || !/^\d/.test(t)) throw new Error("توکن نامعتبر: " + t);
+      return Number(eat());
+    }
+    const result = parseExpr();
+    if (pos !== tokens.length || !Number.isFinite(result)) throw new Error("نتیجه نامعتبر.");
+    return result;
+  }
+
+  function getTermFs() {
+    try { return JSON.parse(getLS(STORAGE.termFs) || "{}"); } catch { return {}; }
+  }
+
+  function printTerm(text, cls = "") {
+    const scr = $("term-screen");
+    if (!scr) return;
+    const line = document.createElement("div");
+    if (cls) line.className = cls;
+    line.textContent = String(text ?? "");
+    scr.appendChild(line);
+    scr.scrollTop = scr.scrollHeight;
+  }
+
+  function saveBridgeUrlImpl() {
+    const val = ($("bridge-url")?.value || "").trim().replace(/\/+$/, "");
+    state.bridgeUrl = val;
+    setLS(STORAGE.bridgeUrl, val);
+    showToast(val ? "آدرس پل Termux ذخیره شد." : "پل Termux پاک شد.");
+  }
+
+  async function runTerminalCmdImpl(event) {
+    event?.preventDefault?.();
+    const inp = $("term-input");
+    const raw = (inp?.value || "").trim();
+    if (!raw) return;
+    if (inp) inp.value = "";
+    printTerm("$ " + raw, "text-white/90");
+    const parts = raw.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const arg1 = parts[1];
+    const rest = parts.slice(2).join(" ");
+    const fsData = getTermFs();
+
+    try {
+      if (cmd === "help") {
+        printTerm("Commands: help, ls, cat <file>, write <file> <text>, rm <file>, calc <expr>, date, clear, export");
+      } else if (cmd === "clear") {
+        const scr = $("term-screen");
+        if (scr) scr.innerHTML = "";
+      } else if (cmd === "date") {
+        printTerm(new Date().toString());
+      } else if (cmd === "ls") {
+        const keys = Object.keys(fsData);
+        printTerm(keys.length ? keys.join("  ") : "(empty)");
+      } else if (cmd === "cat") {
+        printTerm(arg1 && arg1 in fsData ? fsData[arg1] : "File not found.");
+      } else if (cmd === "write") {
+        if (!arg1) { printTerm("Usage: write <file> <text>"); return; }
+        fsData[arg1] = rest;
+        setLS(STORAGE.termFs, JSON.stringify(fsData));
+        printTerm("Saved: " + arg1);
+      } else if (cmd === "rm") {
+        if (arg1 && arg1 in fsData) {
+          delete fsData[arg1];
+          setLS(STORAGE.termFs, JSON.stringify(fsData));
+          printTerm("Removed: " + arg1);
+        } else {
+          printTerm("File not found.");
+        }
+      } else if (cmd === "calc") {
+        printTerm(String(safeMath(parts.slice(1).join(" "))));
+      } else if (cmd === "export") {
+        printTerm(JSON.stringify(state.history.slice(-10), null, 2));
+      } else if (state.bridgeUrl) {
+        const res = await fetch(state.bridgeUrl + "/exec", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cmd: raw })
+        });
+        printTerm(await res.text());
+      } else {
+        printTerm("Unknown command. Type 'help'.");
+      }
+    } catch (err) {
+      printTerm("Error: " + (err?.message || ""), "text-rose-300");
+    }
+  }
+
+  async function sendMessageImpl() {
     const inp = $("chat-input");
     const raw = (inp?.value || "").trim();
     if ((!raw && !pendingAttachment) || state.busy) return;
-    state.busy = true;
-    const prompt = pendingAttachment ? `${raw}\n\n[ضمیمه: ${pendingAttachment.name}]\n${pendingAttachment.content}` : raw;
-    appendMsg("user", raw || pendingAttachment.name, false, true);
+
+    const attachmentCopy = pendingAttachment;
+    const prompt = attachmentCopy
+      ? `${raw}\n\n[ضمیمه: ${attachmentCopy.name}]\n${attachmentCopy.content}`
+      : raw;
+
+    setComposerBusy(true);
+    appendMsg("user", raw || attachmentCopy.name, false, true);
     state.history.push({ role: "user", text: prompt });
     saveHistory();
-    window.clearAttachment?.();
-    if (inp) inp.value = "";
+    clearAttachmentImpl();
+    if (inp) {
+      inp.value = "";
+      inp.style.height = "auto";
+    }
+
     const botEl = appendMsg("assistant", "", true, false);
-    $("send-btn")?.classList.add("hidden");
-    $("stop-btn")?.classList.remove("hidden");
-
-    abortController = new AbortController();
-    const timeoutId = setTimeout(() => abortController?.abort(), REQUEST_TIMEOUT_MS);
-    const headers = { "Content-Type": "application/json" };
-    if (state.adminToken) headers["X-Admin-Token"] = state.adminToken;
-
-    const imagePrompt = !pendingAttachment ? parseImageIntent(raw) : null;
+    const imagePrompt = !attachmentCopy ? parseImageIntent(raw) : null;
     const endpoint = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, "");
 
     if (imagePrompt) {
-      clearTimeout(timeoutId);
-      const enPrompt = await translatePromptToEnglish(imagePrompt);
-      const seed = Math.floor(Math.random() * 999999);
-      const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
-      if (botEl) {
-        botEl.dataset.danaActionsAttached = "";
-        botEl.innerHTML = `
-          <div class="space-y-2">
-            <div class="dana-img-status text-xs text-cyan-200/90">تصویر در حال ساخت است...</div>
-            <div class="dana-img-wrap">
-              <img src="${finalImgUrl}" alt="${escapeHtml(imagePrompt)}" class="w-full rounded-2xl border border-white/15" loading="eager"
-                onload="this.closest('.space-y-2')?.querySelector('.dana-img-status')?.remove();"
-              />
-              <span class="dana-img-watermark">Dana ai</span>
-            </div>
-            <a href="${finalImgUrl}" target="_blank" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a>
-          </div>`;
-        botEl.dataset.rawText = finalImgUrl;
-        window.DanaAttachMessageActions?.(botEl);
+      try {
+        const enPrompt = await translatePromptToEnglish(imagePrompt);
+        const seed = Math.floor(Math.random() * 999999);
+        const finalImgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+        if (botEl) {
+          botEl.dataset.danaActionsAttached = "";
+          botEl.innerHTML = `
+            <div class="space-y-2">
+              <div class="dana-img-status text-xs text-cyan-200/90">تصویر در حال ساخت است...</div>
+              <div class="dana-img-wrap">
+                <img src="${finalImgUrl}" alt="${escapeHtml(imagePrompt)}" class="w-full rounded-2xl border border-white/15" loading="eager"
+                  onload="this.closest('.space-y-2')?.querySelector('.dana-img-status')?.remove();" />
+                <span class="dana-img-watermark">Dana ai</span>
+              </div>
+              <a href="${finalImgUrl}" target="_blank" rel="noopener" download="dana-image.png" class="inline-block text-xs px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">دانلود تصویر</a>
+            </div>`;
+          botEl.dataset.rawText = finalImgUrl;
+          if (typeof window.DanaAttachMessageActions === "function") {
+            try { window.DanaAttachMessageActions(botEl); } catch {}
+          }
+        }
+        state.history.push({ role: "assistant", text: finalImgUrl });
+        saveHistory();
+      } catch (err) {
+        attachRetryButton(botEl, raw, "خطا در ساخت تصویر: " + (err?.message || ""));
+      } finally {
+        setComposerBusy(false);
       }
-      state.history.push({ role: "assistant", text: finalImgUrl });
-      saveHistory();
-      state.busy = false;
-      abortController = null;
-      $("stop-btn")?.classList.add("hidden");
-      $("send-btn")?.classList.remove("hidden");
       return;
     }
 
-    try {
-      const payload = { prompt, provider: state.provider, model: state.model, mode: state.mode, stream: false, lang: "fa" };
+    abortController = new AbortController();
+    const timeoutId = setTimeout(() => {
+      try { abortController?.abort(); } catch {}
+    }, REQUEST_TIMEOUT_MS);
 
+    const headers = { "Content-Type": "application/json" };
+    if (state.adminToken) headers["X-Admin-Token"] = state.adminToken;
+
+    try {
+      const payload = {
+        prompt,
+        provider: state.provider,
+        model: state.model,
+        mode: state.mode,
+        stream: false,
+        lang: "fa"
+      };
       const res = await fetch(endpoint, {
         method: "POST",
         headers,
@@ -790,13 +1111,16 @@
         return;
       }
 
+      const finalText = txt || "پاسخ خالی بود.";
       if (botEl) {
         botEl.dataset.danaActionsAttached = "";
-        botEl.innerHTML = renderMarkdown(txt || "پاسخ خالی بود.");
-        botEl.dataset.rawText = txt || "پاسخ خالی بود.";
-        window.DanaAttachMessageActions?.(botEl);
+        botEl.innerHTML = renderMarkdown(finalText);
+        botEl.dataset.rawText = finalText;
+        if (typeof window.DanaAttachMessageActions === "function") {
+          try { window.DanaAttachMessageActions(botEl); } catch {}
+        }
       }
-      state.history.push({ role: "assistant", text: txt });
+      state.history.push({ role: "assistant", text: finalText });
       saveHistory();
     } catch (err) {
       const errMsg = err?.name === "AbortError"
@@ -805,29 +1129,30 @@
       attachRetryButton(botEl, raw, errMsg);
     } finally {
       clearTimeout(timeoutId);
-      state.busy = false;
       abortController = null;
-      $("stop-btn")?.classList.add("hidden");
-      $("send-btn")?.classList.remove("hidden");
+      setComposerBusy(false);
     }
-  };
+  }
 
-  window.applySwUpdate = () => swRegistration?.waiting?.postMessage({ type: "SKIP_WAITING" });
+  function applySwUpdateImpl() {
+    if (swRegistration?.waiting) {
+      swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  }
 
   function runSelfHeal() {
     try {
-      const savedUrl = (getLS(STORAGE.workerUrl) || "").trim();
+      const savedUrl = getLS(STORAGE.workerUrl).trim();
       if (!savedUrl || !savedUrl.startsWith("https://")) {
         state.workerUrl = DEFAULT_WORKER_URL;
         setLS(STORAGE.workerUrl, DEFAULT_WORKER_URL);
       }
       const rawHistory = getLS(STORAGE.history);
-      if (rawHistory) {
-        const parsed = JSON.parse(rawHistory);
-        if (!Array.isArray(parsed)) {
-          setLS(STORAGE.history, "[]");
-          state.history = [];
-        }
+      if (rawHistory && !Array.isArray(JSON.parse(rawHistory))) {
+        setLS(STORAGE.history, "[]");
+        state.history = [];
       }
     } catch {
       setLS(STORAGE.history, "[]");
@@ -835,99 +1160,88 @@
     }
   }
 
+  // ثبت مستقیم و غیربازگشتی تمام توابع سراسری روی window
+  window.toggleEl = toggleEl;
+  window.showToast = showToast;
+  window.notify = showToast;
+  window.openHistoryDrawer = openHistoryDrawerImpl;
+  window.closeHistoryDrawer = closeHistoryDrawerImpl;
+  window.renderHistoryList = renderHistoryListImpl;
+  window.openModeSheet = openModeSheetImpl;
+  window.openModesSheet = openModeSheetImpl;
+  window.closeModeSheet = closeModeSheetImpl;
+  window.closeModesSheet = closeModeSheetImpl;
+  window.setModel = setModelImpl;
+  window.startNewChat = startNewChatImpl;
+  window.handleBrandTap = handleBrandTapImpl;
+  window.togglePrivateMode = togglePrivateModeImpl;
+  window.clearAttachment = clearAttachmentImpl;
+  window.quickAction = quickActionImpl;
+  window.handleFileUpload = handleFileUploadImpl;
+  window.saveOwnerSettings = saveOwnerSettingsImpl;
+  window.logoutOwner = logoutOwnerImpl;
+  window.switchTab = switchTabImpl;
+  window.toggleVoiceInput = toggleVoiceInputImpl;
+  window.stopGeneration = stopGenerationImpl;
+  window.closePreviewModal = closePreviewModalImpl;
+  window.generateImage = generateImageImpl;
+  window.generateStudioImage = generateImageImpl;
+  window.lblRate = lblRateImpl;
+  window.lblBass = lblBassImpl;
+  window.renderAndSaveRemix = renderAndSaveRemixImpl;
+  window.saveBridgeUrl = saveBridgeUrlImpl;
+  window.runTerminalCmd = runTerminalCmdImpl;
+  window.sendMessage = sendMessageImpl;
+  window.applySwUpdate = applySwUpdateImpl;
+
   document.addEventListener("DOMContentLoaded", () => {
     runSelfHeal();
     injectAmbientStyles();
     initScrollDownButton();
     initStarterChips();
-    document.querySelectorAll("button").forEach((b) => {
-      if ((b.textContent || "").includes("ساخت تصویر") && !b.getAttribute("onclick")) {
-        b.addEventListener("click", () => window.generateImage());
-      }
-    });
     try { window.lucide?.createIcons(); } catch {}
     applyOwnerUI();
     syncSettings();
-    if ($("mode-label")) $("mode-label").textContent = state.mode;
-    if ($("private-label")) $("private-label").textContent = state.privateMode ? "خصوصی روشن" : "خصوصی";
     updateQuota("", state.adminToken ? "1" : "0");
     renderSavedHistoryOnLoad();
-    window.switchTab("chat");
+    switchTabImpl("chat");
+
+    const chatInp = $("chat-input");
+    if (chatInp) {
+      chatInp.addEventListener("input", () => {
+        chatInp.style.height = "auto";
+        chatInp.style.height = Math.min(chatInp.scrollHeight, 144) + "px";
+      });
+      chatInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessageImpl();
+        }
+      });
+    }
 
     if ("serviceWorker" in navigator) {
       let refreshing = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) return;
         refreshing = true;
-        showToast("نسخه جدید اعمال شد، در حال رفرش...");
         window.location.reload();
       });
 
       navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
         swRegistration = reg;
         reg.update().catch(() => {});
-        if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        if (reg.waiting) toggleEl("update-banner", true, "flex");
         reg.addEventListener("updatefound", () => {
-          const newWorker = reg.installing;
-          if (!newWorker) return;
-          newWorker.addEventListener("statechange", () => {
-            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-              newWorker.postMessage({ type: "SKIP_WAITING" });
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              toggleEl("update-banner", true, "flex");
             }
           });
         });
-        setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
       }).catch(() => {});
     }
   });
-})();
-
-;(() => {
-const fallbackNames = [
-"openHistoryDrawer",
-"openModesSheet",
-"startNewChat",
-"handleBrandTap",
-"togglePrivateMode",
-"clearAttachment"
-];
-for (const name of fallbackNames) {
-if (typeof window[name] !== "function") {
-  window[name] = (...args) => {
-    const fn = globalThis[name];
-    if (typeof fn === "function") return fn(...args);
-    console.warn("[Dana] Missing handler:", name);
-  };
-}
-}
-})();
-
-;(() => {
-  const qs=(a)=>{for(const x of a){const e=document.querySelector(x);if(e)return e;}return null;};
-  const show=(e,o)=>{if(!e)return false;e.classList.toggle("hidden",!o);e.classList.toggle("open",o);e.setAttribute("aria-hidden",String(!o));if(o&&getComputedStyle(e).display==="none")e.style.display="block";else if(!o&&e.style.display==="block")e.style.display="";return true;};
-  const vis=(e)=>!!e&&!e.classList.contains("hidden")&&e.getAttribute("aria-hidden")!=="true"&&getComputedStyle(e).display!=="none";
-  let t=null;
-  const notify=(m)=>{let el=qs(["#dana-safe-toast","#toast","[data-toast]",".toast"]);if(!el){el=document.createElement("div");el.id="dana-safe-toast";el.style.cssText="position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:10px;background:#1e293b;color:#fff;font-size:13px;pointer-events:none;";document.body.appendChild(el);}el.textContent=m;show(el,true);clearTimeout(t);t=setTimeout(()=>show(el,false),2200);};
-  const h={
-    openHistoryDrawer:()=>{const d=qs(["#history-drawer","#drawer","[data-history-drawer]",".history-drawer","aside"]);if(!show(d,!vis(d)))notify("History unavailable");},
-    openModesSheet:()=>{const x=qs(["#modes-sheet","#mode-sheet","[data-modes-sheet]",".modes-sheet"]);if(!show(x,!vis(x)))notify("Modes unavailable");},
-    startNewChat:()=>{const l=qs(["#messages","#chat-messages",".chat-messages","main .space-y-4"]);if(l)l.innerHTML="";const i=qs(["#prompt-input","#chat-input","textarea"]);if(i){i.value="";i.focus();}notify("New chat ready");},
-    handleBrandTap:()=>{window.scrollTo({top:0,behavior:"smooth"});},
-    togglePrivateMode:()=>{const a=document.body.classList.toggle("private-mode");notify(a?"Private ON":"Private OFF");},
-    clearAttachment:()=>{const f=qs(["#file-input","input[type=\"file\"]"]);if(f)f.value="";const p=qs(["#attachment-preview",".attachment-preview"]);if(p)show(p,false);}
-  };
-  for(const[k,v]of Object.entries(h))window[k]=v;
-})();
-
-;(() => {
-  const setOpen=(id,o)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden",!o);el.classList.toggle("flex",o);};
-  window.openHistoryDrawer=()=>setOpen("history-drawer",true);
-  window.closeHistoryDrawer=()=>setOpen("history-drawer",false);
-  window.openModesSheet=()=>setOpen("mode-sheet",true);
-  window.closeModesSheet=()=>setOpen("mode-sheet",false);
-  window.handleBrandTap=()=>window.scrollTo({top:0,behavior:"smooth"});
-  window.togglePrivateMode=()=>{const on=document.body.classList.toggle("private-mode");const l=document.getElementById("private-label");if(l)l.textContent=on?"عمومی":"خصوصی";};
-  window.clearAttachment=()=>{const f=document.getElementById("file-input");if(f)f.value="";const p=document.getElementById("attachment-pill");if(p)p.classList.add("hidden");};
-  window.startNewChat=()=>{const m=document.getElementById("messages-container");if(m)m.innerHTML="";const h=document.getElementById("empty-hero");if(h)h.classList.remove("hidden");const i=document.getElementById("chat-input");if(i){i.value="";i.focus();}};
-  window.switchTab=(t)=>{for(const x of["chat","terminal","image","music","settings"]){const el=document.getElementById("tab-"+x);if(el)el.classList.toggle("hidden",x!==t);}};
 })();
