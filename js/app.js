@@ -903,65 +903,18 @@ if (typeof window[name] !== "function") {
 })();
 
 ;(() => {
-  const pick = (selectors) => {
-    for (const s of selectors) {
-      const el = document.querySelector(s);
-      if (el) return el;
-    }
-    return null;
+  const qs=(a)=>{for(const x of a){const e=document.querySelector(x);if(e)return e;}return null;};
+  const show=(e,o)=>{if(!e)return false;e.classList.toggle("hidden",!o);e.classList.toggle("open",o);e.setAttribute("aria-hidden",String(!o));if(o&&getComputedStyle(e).display==="none")e.style.display="block";else if(!o&&e.style.display==="block")e.style.display="";return true;};
+  const vis=(e)=>!!e&&!e.classList.contains("hidden")&&e.getAttribute("aria-hidden")!=="true"&&getComputedStyle(e).display!=="none";
+  let t=null;
+  const notify=(m)=>{let el=qs(["#dana-safe-toast","#toast","[data-toast]",".toast"]);if(!el){el=document.createElement("div");el.id="dana-safe-toast";el.style.cssText="position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:10px;background:#1e293b;color:#fff;font-size:13px;pointer-events:none;";document.body.appendChild(el);}el.textContent=m;show(el,true);clearTimeout(t);t=setTimeout(()=>show(el,false),2200);};
+  const h={
+    openHistoryDrawer:()=>{const d=qs(["#history-drawer","#drawer","[data-history-drawer]",".history-drawer","aside"]);if(!show(d,!vis(d)))notify("History unavailable");},
+    openModesSheet:()=>{const x=qs(["#modes-sheet","#mode-sheet","[data-modes-sheet]",".modes-sheet"]);if(!show(x,!vis(x)))notify("Modes unavailable");},
+    startNewChat:()=>{const l=qs(["#messages","#chat-messages",".chat-messages","main .space-y-4"]);if(l)l.innerHTML="";const i=qs(["#prompt-input","#chat-input","textarea"]);if(i){i.value="";i.focus();}notify("New chat ready");},
+    handleBrandTap:()=>{window.scrollTo({top:0,behavior:"smooth"});},
+    togglePrivateMode:()=>{const a=document.body.classList.toggle("private-mode");notify(a?"Private ON":"Private OFF");},
+    clearAttachment:()=>{const f=qs(["#file-input","input[type=\"file\"]"]);if(f)f.value="";const p=qs(["#attachment-preview",".attachment-preview"]);if(p)show(p,false);}
   };
-  const toggleEl = (el, forceOpen) => {
-    if (!el) return false;
-    const isHidden = el.classList.contains("hidden") || el.getAttribute("aria-hidden") === "true" || getComputedStyle(el).display === "none";
-    const open = typeof forceOpen === "boolean" ? forceOpen : isHidden;
-    el.classList.toggle("hidden", !open);
-    el.classList.toggle("open", open);
-    el.setAttribute("aria-hidden", String(!open));
-    if (el.style.display === "none" && open) el.style.display = "";
-    return true;
-  };
-  const notify = (msg) => {
-    const toast = pick(["#toast", "[data-toast]", ".toast"]);
-    if (toast) {
-      toast.textContent = msg;
-      toggleEl(toast, true);
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => toggleEl(toast, false), 2200);
-    }
-  };
-
-  const handlers = {
-    openHistoryDrawer: () => {
-      const drawer = pick(["#history-drawer", "#drawer", "[data-history-drawer]", ".history-drawer", "aside"]);
-      if (!toggleEl(drawer)) notify("تاریخچه در این نسخه فعال نیست");
-    },
-    openModesSheet: () => {
-      const sheet = pick(["#modes-sheet", "#mode-sheet", "[data-modes-sheet]", ".modes-sheet"]);
-      if (!toggleEl(sheet)) notify("انتخاب حالت در این نسخه فعال نیست");
-    },
-    startNewChat: () => {
-      const list = pick(["#messages", "#chat-messages", ".chat-messages", "main .space-y-4"]);
-      if (list) list.innerHTML = "";
-      const input = pick(["#prompt-input", "#chat-input", "textarea"]);
-      if (input) { input.value = ""; input.focus(); }
-      notify("گفتگوی جدید آماده شد");
-    },
-    handleBrandTap: () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    },
-    togglePrivateMode: () => {
-      const active = document.body.classList.toggle("private-mode");
-      notify(active ? "حالت خصوصی روشن شد" : "حالت خصوصی خاموش شد");
-    },
-    clearAttachment: () => {
-      const fileInput = pick(["#file-input", "input[type=\"file\"]"]);
-      if (fileInput) fileInput.value = "";
-      const preview = pick(["#attachment-preview", ".attachment-preview"]);
-      if (preview) toggleEl(preview, false);
-    }
-  };
-
-  for (const [name, fn] of Object.entries(handlers)) {
-    if (typeof window[name] !== "function") window[name] = fn;
-  }
+  for(const[k,v]of Object.entries(h))window[k]=v;
 })();
