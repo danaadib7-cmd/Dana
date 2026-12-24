@@ -920,7 +920,7 @@ if (typeof window[name] !== "function") {
 })();
 
 ;(() => {
-  const setOpen=(id,o)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden",!o);if(o)el.classList.add("flex");else el.classList.remove("flex");};
+  const setOpen=(id,o)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden",!o);el.classList.toggle("flex",o);};
   window.openHistoryDrawer=()=>setOpen("history-drawer",true);
   window.closeHistoryDrawer=()=>setOpen("history-drawer",false);
   window.openModesSheet=()=>setOpen("mode-sheet",true);
