@@ -319,3 +319,148 @@
     };
   }
 })();
+// === DANA_AUTO_HEAL_V83 ===
+(() => {
+  if (window.__danaAutoHealV83) return;
+  window.__danaAutoHealV83 = true;
+
+  const DEFAULT_WORKER = "https://dana-ai.dlrba.workers.dev";
+
+  function showBanner(msg) {
+    try {
+      let el = document.getElementById("dana-err-banner");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "dana-err-banner";
+        el.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:8px 10px;border-radius:10px;font-size:11px;direction:ltr;text-align:left;max-height:110px;overflow:auto;";
+        document.body.appendChild(el);
+      }
+      el.textContent = String(msg).slice(0, 400);
+    } catch (_) {}
+  }
+
+  window.addEventListener("error", (e) => {
+    showBanner("ERR: " + (e.message || "") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0));
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    showBanner("PROMISE: " + (e.reason && (e.reason.message || e.reason) || "reject"));
+  });
+
+  if (typeof window.switchTab !== "function") {
+    window.switchTab = function(tab) {
+      document.querySelectorAll("[data-tab-panel], .tab-panel, [id^='panel-']").forEach((p) => {
+        p.classList.toggle("hidden", !p.id.endsWith("-" + tab) && p.dataset.tabPanel !== tab);
+      });
+      document.querySelectorAll("[onclick*='switchTab']").forEach((b) => {
+        const active = (b.getAttribute("onclick") || "").includes("'" + tab + "'");
+        b.classList.toggle("ring-1", active);
+      });
+    };
+  }
+
+  if (typeof window.openModeSheet !== "function") {
+    window.openModeSheet = function() {
+      const m = document.getElementById("mode-sheet") || document.querySelector("[data-mode-sheet]");
+      if (m) m.classList.remove("hidden");
+    };
+  }
+  if (typeof window.closeModeSheet !== "function") {
+    window.closeModeSheet = function() {
+      const m = document.getElementById("mode-sheet") || document.querySelector("[data-mode-sheet]");
+      if (m) m.classList.add("hidden");
+    };
+  }
+  if (typeof window.togglePrivateMode !== "function") {
+    window.togglePrivateMode = function() {
+      const cur = localStorage.getItem("dana_private_mode") === "1";
+      localStorage.setItem("dana_private_mode", cur ? "0" : "1");
+      const lbl = document.getElementById("private-label");
+      if (lbl) lbl.textContent = cur ? "خصوصی" : "خصوصی روشن";
+    };
+  }
+  if (typeof window.startNewChat !== "function") {
+    window.startNewChat = function() {
+      const box = document.getElementById("messages") || document.querySelector("[data-messages], main");
+      if (box) box.innerHTML = "";
+      const inp = document.getElementById("prompt-input") || document.querySelector("textarea, input[type='text']");
+      if (inp) { inp.value = ""; inp.focus(); }
+    };
+  }
+  if (typeof window.applySwUpdate !== "function") {
+    window.applySwUpdate = function() {
+      if (typeof window.danaCacheRepair === "function") window.danaCacheRepair(true);
+      else location.reload();
+    };
+  }
+
+  if (typeof window.sendMessage !== "function") {
+    window.sendMessage = async function() {
+      const inp = document.getElementById("prompt-input") || document.querySelector("textarea, input[type='text']");
+      const text = (inp && inp.value ? inp.value : "").trim();
+      if (!text) return;
+
+      const box = document.getElementById("messages") || document.querySelector("[data-messages], main") || document.body;
+      const u = document.createElement("div");
+      u.style.cssText = "margin:8px;padding:10px 12px;border-radius:12px;background:#164e63;color:#ecfeff;white-space:pre-wrap;";
+      u.textContent = text;
+      box.appendChild(u);
+      if (inp) inp.value = "";
+
+      const b = document.createElement("div");
+      b.style.cssText = "margin:8px;padding:10px 12px;border-radius:12px;background:#1f2937;color:#f9fafb;white-space:pre-wrap;";
+      b.textContent = "در حال دریافت پاسخ...";
+      box.appendChild(b);
+
+      try {
+        const url = (localStorage.getItem("dana_worker_url") || DEFAULT_WORKER).replace(/\/+$/, "");
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: text, stream: false, lang: "fa" })
+        });
+        const raw = await res.text();
+        b.textContent = res.ok ? (raw || "پاسخ خالی") : ("خطای سرور (" + res.status + "): " + raw.slice(0, 200));
+      } catch (err) {
+        b.textContent = "خطای اتصال: " + (err && err.message ? err.message : err);
+      }
+    };
+  }
+
+  if (typeof window.toggleVoiceInput !== "function") {
+    window.toggleVoiceInput = function() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const inp = document.getElementById("prompt-input") || document.querySelector("textarea, input[type='text']");
+      if (!SR) { showBanner("مرورگر از تشخیص گفتار پشتیبانی نمی‌کند."); return; }
+      const rec = new SR();
+      rec.lang = "fa-IR";
+      rec.onresult = (ev) => {
+        const t = ev.results?.[0]?.[0]?.transcript || "";
+        if (inp && t) inp.value = (inp.value ? inp.value + " " : "") + t;
+      };
+      rec.onerror = (ev) => showBanner("MIC: " + (ev.error || "error"));
+      rec.start();
+    };
+  }
+
+  function unlockControls() {
+    const sendBtn = document.getElementById("send-btn");
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.removeAttribute("aria-disabled");
+      sendBtn.style.pointerEvents = "auto";
+      sendBtn.style.opacity = "1";
+    }
+    document.querySelectorAll("button[disabled]").forEach((btn) => {
+      if (btn.id === "stop-btn") return;
+      btn.disabled = false;
+      btn.style.pointerEvents = "auto";
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", unlockControls, { once: true });
+  } else {
+    unlockControls();
+  }
+  setTimeout(unlockControls, 500);
+})();
