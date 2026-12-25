@@ -1,198 +1,189 @@
-;(() => {
-  if (window.__danaCleanModule) return;
-  window.__danaCleanModule = true;
+(() => {
+  "use strict";
 
-  const style = document.createElement("style");
-  style.id = "dana-clean-module-style";
-  style.textContent = `
-    .dana-wm-frame, .dana-img-wrap {
-      position: relative !important;
-      display: block !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      overflow: hidden !important;
-      border-radius: 16px !important;
-      box-sizing: border-box !important;
-    }
-    .dana-wm-frame img, .dana-img-wrap img, #messages-container img, #tab-image img {
-      display: block !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      max-height: 58vh !important;
-      height: auto !important;
-      object-fit: contain !important;
-      cursor: zoom-in !important;
-      box-sizing: border-box !important;
-    }
-    .dana-wm-tag, .dana-wm-classic, .dana-wm-neon, .dana-wm-minimal,
-    .dana-img-watermark, .dana-wm-badge, [class*="watermark"], [class*="wm-"] {
-      position: absolute !important;
-      right: 10px !important;
-      bottom: 8px !important;
-      left: auto !important;
-      top: auto !important;
-      z-index: 25 !important;
-      pointer-events: none !important;
-      background: none !important;
-      background-color: transparent !important;
-      background-image: none !important;
-      border: 0 !important;
-      outline: 0 !important;
-      box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-      padding: 0 !important;
-      border-radius: 0 !important;
-      color: rgba(255, 255, 255, 0.96) !important;
-      font-size: 13px !important;
-      font-weight: 900 !important;
-      letter-spacing: 0.6px !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 1), 0 0 10px rgba(0, 0, 0, 0.95) !important;
-    }
-    .dana-user-del-wrap, .dana-user-del-row { display: none !important; }
-    .dana-del-inline {
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 4px !important;
-      padding: 5px 11px !important;
-      border-radius: 10px !important;
-      font-size: 11px !important;
-      font-weight: 700 !important;
-      color: #fecdd3 !important;
-      background: rgba(190, 18, 60, 0.28) !important;
-      border: 1.5px solid #f43f5e !important;
-      cursor: pointer !important;
-    }
-    #dana-lb-final {
-      position: fixed !important;
-      inset: 0 !important;
-      z-index: 2147483647 !important;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 12px;
-      background: rgba(2, 6, 23, 0.96);
-      padding: 16px;
-      box-sizing: border-box !important;
-    }
-    #dana-lb-final.open { display: flex !important; }
-    #dana-lb-final img {
-      max-width: 94vw !important;
-      max-height: 78vh !important;
-      width: auto !important;
-      height: auto !important;
-      border-radius: 16px !important;
-      object-fit: contain !important;
-    }
-    #dana-lb-close {
-      position: fixed !important;
-      top: 16px !important;
-      left: 16px !important;
-      width: 42px !important;
-      height: 42px !important;
-      border-radius: 9999px !important;
-      background: #e11d48 !important;
-      color: #fff !important;
-      border: 0 !important;
-      font-size: 22px !important;
-      cursor: pointer !important;
-      z-index: 2147483647 !important;
-    }
-  `;
-  
-/* dana-wm-inside-frame */
-style.textContent += `
-  .dana-wm-frame, .dana-img-wrap { position: relative !important; overflow: hidden !important; }
-  .dana-wm-frame .dana-wm-tag,
-  .dana-wm-frame .dana-wm-classic,
-  .dana-wm-frame .dana-wm-neon,
-  .dana-wm-frame .dana-wm-minimal,
-  .dana-wm-frame .dana-img-watermark,
-  .dana-wm-frame .dana-wm-badge,
-  .dana-wm-frame [class*="watermark"],
-  .dana-wm-frame [class*="wm-"] {
-    position: absolute !important;
-    right: 12px !important;
-    bottom: 10px !important;
-    left: auto !important;
-    top: auto !important;
-    margin: 0 !important;
-    background: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    pointer-events: none !important;
-    z-index: 5 !important;
+  if (window.__danaPatchLoaded) return;
+  window.__danaPatchLoaded = true;
+
+  const STYLE_ID = "dana-patch-watermark-style";
+  const WM_CLASS = "dana-img-watermark";
+  const FRAME_CLASS = "dana-img-frame-locked";
+  let isPatching = false;
+
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID) || !document.head) return;
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = [
+      "." + FRAME_CLASS + ", .dana-img-wrap, .dana-img-frame {",
+      "  position: relative !important;",
+      "  display: inline-block !important;",
+      "  max-width: 100% !important;",
+      "  overflow: hidden !important;",
+      "  line-height: 0 !important;",
+      "  vertical-align: middle !important;",
+      "}",
+      "." + FRAME_CLASS + " > img, .dana-img-wrap > img, .dana-img-frame > img {",
+      "  display: block !important;",
+      "  width: 100% !important;",
+      "  height: auto !important;",
+      "  max-width: 100% !important;",
+      "}",
+      "." + WM_CLASS + ", .dana-wm, [data-dana-wm] {",
+      "  position: absolute !important;",
+      "  right: 10px !important;",
+      "  bottom: 8px !important;",
+      "  left: auto !important;",
+      "  top: auto !important;",
+      "  margin: 0 !important;",
+      "  padding: 0 !important;",
+      "  background: transparent !important;",
+      "  background-color: transparent !important;",
+      "  border: none !important;",
+      "  outline: none !important;",
+      "  border-radius: 0 !important;",
+      "  box-shadow: none !important;",
+      "  backdrop-filter: none !important;",
+      "  -webkit-backdrop-filter: none !important;",
+      "  color: rgba(255, 255, 255, 0.82) !important;",
+      "  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important;",
+      "  font-size: 11px !important;",
+      "  font-weight: 700 !important;",
+      "  line-height: 1 !important;",
+      "  letter-spacing: 0.4px !important;",
+      "  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72), 0 0 2px rgba(0, 0, 0, 0.52) !important;",
+      "  pointer-events: none !important;",
+      "  user-select: none !important;",
+      "  -webkit-user-select: none !important;",
+      "  white-space: nowrap !important;",
+      "  z-index: 3 !important;",
+      "}"
+    ].join("\n");
+    document.head.appendChild(style);
   }
-`;
-document.head?.appendChild(style);
 
-  function ensureLb() {
-    if (document.getElementById("dana-lb-final")) return;
-    const box = document.createElement("div");
-    box.id = "dana-lb-final";
-    box.innerHTML = `<button id="dana-lb-close" type="button" aria-label="بستن">×</button><img alt="نمایش کامل" />`;
-    box.addEventListener("click", (e) => {
-      if (e.target === box || e.target.id === "dana-lb-close") box.classList.remove("open");
+  function isTargetImage(img) {
+    if (!img || img.tagName !== "IMG") return false;
+    if (img.closest("#dana-lightbox") || img.closest("header") || img.closest("#empty-hero")) return false;
+    const src = img.getAttribute("src") || img.currentSrc || "";
+    if (!src) return false;
+    if (/^https?:\/\/image\.pollinations\.ai\//i.test(src)) return true;
+    if (img.dataset.danaWmTarget === "1" || img.dataset.danaCanvasWm === "1") return true;
+    if (img.closest(".dana-img-wrap, .dana-img-frame, .dana-img-card, #image-gallery, #image-preview-box")) return true;
+    return false;
+  }
+
+  function ensureFrame(img) {
+    const parent = img.parentElement;
+    if (parent && parent.classList && (
+      parent.classList.contains(FRAME_CLASS) ||
+      parent.classList.contains("dana-img-wrap") ||
+      parent.classList.contains("dana-img-frame")
+    )) {
+      return parent;
+    }
+    if (!parent) return null;
+    const frame = document.createElement("div");
+    frame.className = FRAME_CLASS;
+    const br = window.getComputedStyle ? window.getComputedStyle(img).borderRadius : "";
+    if (br && br !== "0px") frame.style.borderRadius = br;
+    parent.insertBefore(frame, img);
+    frame.appendChild(img);
+    return frame;
+  }
+
+  function lockWatermarkInsideImage(img) {
+    if (!isTargetImage(img)) return;
+    const frame = ensureFrame(img);
+    if (!frame) return;
+
+    const card = img.closest(".dana-img-card, .space-y-2, #image-preview-box") || frame.parentElement;
+    const externalWms = card
+      ? Array.from(card.querySelectorAll("." + WM_CLASS + ", .dana-wm, [data-dana-wm]"))
+          .filter((el) => el.parentElement !== frame && !el.closest("." + FRAME_CLASS + ", .dana-img-wrap, .dana-img-frame"))
+      : [];
+
+    externalWms.forEach((el) => {
+      if (img.dataset.danaCanvasWm === "1") el.remove();
+      else frame.appendChild(el);
     });
-    document.body?.appendChild(box);
-  }
 
-  function syncUi() {
-    ensureLb();
+    const insideWms = Array.from(frame.querySelectorAll("." + WM_CLASS + ", .dana-wm, [data-dana-wm]"));
 
-    document.querySelectorAll('[data-role="user"], .dana-user-bubble').forEach((msg) => {
-      msg.querySelectorAll(".dana-user-del-wrap, .dana-user-del-row").forEach((x) => x.remove());
-      const btns = [...msg.querySelectorAll(".dana-del-inline")];
-      btns.slice(1).forEach((x) => x.remove());
-      if (!btns.length) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "dana-del-inline";
-        b.textContent = "🗑 حذف";
-        b.onclick = (e) => {
-          e.stopPropagation();
-          const next = msg.nextElementSibling;
-          if (next && !next.matches('[data-role="user"], .dana-user-bubble')) next.remove();
-          msg.remove();
-        };
-        const bar = [...msg.querySelectorAll("div")].find(
-          (d) => d.children.length >= 2 && /کپی/.test(d.textContent || "")
-        );
-        (bar || msg).appendChild(b);
+    if (img.dataset.danaCanvasWm === "1") {
+      insideWms.forEach((el) => el.remove());
+      return;
+    }
+
+    for (let i = 1; i < insideWms.length; i += 1) {
+      insideWms[i].remove();
+    }
+
+    let wm = insideWms[0];
+    if (!wm) {
+      wm = document.createElement("span");
+      wm.className = WM_CLASS;
+      wm.textContent = "Dana ai";
+      frame.appendChild(wm);
+    } else {
+      wm.className = WM_CLASS;
+      if (!wm.textContent || !wm.textContent.trim()) {
+        wm.textContent = "Dana ai";
       }
-    });
-
-    document.querySelectorAll("img").forEach((img) => {
-      if (img.closest("#dana-lb-final") || img.closest("#empty-hero")) return;
-      if (img.dataset.danaLbReady !== "1") {
-        img.dataset.danaLbReady = "1";
-        img.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          ensureLb();
-          const box = document.getElementById("dana-lb-final");
-          const target = box?.querySelector("img");
-          if (box && target) {
-            target.src = img.currentSrc || img.src;
-            box.classList.add("open");
-          }
-        }, true);
+      if (wm.parentElement !== frame) {
+        frame.appendChild(wm);
       }
-    });
+    }
+  }
 
-    document.querySelectorAll('.dana-wm-tag, .dana-img-watermark, .dana-wm-badge, [class*="watermark"]').forEach((el) => {
-      if (el.classList?.contains("dana-wm-frame")) return;
-      el.style.setProperty("background", "none", "important");
-      el.style.setProperty("border", "none", "important");
-      el.style.setProperty("box-shadow", "none", "important");
-      el.style.setProperty("padding", "0", "important");
+  function scanImages(root) {
+    if (isPatching) return;
+    isPatching = true;
+    try {
+      injectStyles();
+      const scope = root && root.querySelectorAll ? root : document;
+      const imgs = scope.querySelectorAll("img");
+      for (let i = 0; i < imgs.length; i += 1) {
+        lockWatermarkInsideImage(imgs[i]);
+      }
+      if (root && root.tagName === "IMG") {
+        lockWatermarkInsideImage(root);
+      }
+    } finally {
+      isPatching = false;
+    }
+  }
+
+  function init() {
+    scanImages(document);
+    if (typeof MutationObserver !== "function" || !document.body) return;
+    const observer = new MutationObserver((mutations) => {
+      if (isPatching) return;
+      let shouldScan = false;
+      for (let i = 0; i < mutations.length; i += 1) {
+        const m = mutations[i];
+        if (m.type === "attributes" || (m.addedNodes && m.addedNodes.length > 0)) {
+          shouldScan = true;
+          break;
+        }
+      }
+      if (shouldScan) scanImages(document);
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["src", "data-dana-canvas-wm"]
     });
   }
 
-  const obs = new MutationObserver(syncUi);
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-    syncUi();
+  window.DanaPatchWatermark = {
+    scan: () => scanImages(document),
+    lock: lockWatermarkInsideImage
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
   }
 })();
