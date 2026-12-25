@@ -5,8 +5,8 @@
   window.__danaFixLoaded = true;
 
   const DEFAULT_LABEL = "Dana ai";
-  const DEFAULT_BOTTOM_CROP_RATIO = 0.04;
-  const MIN_HEIGHT_FOR_CROP = 256;
+  const DEFAULT_BOTTOM_CROP_RATIO = 0.075;
+  const MIN_HEIGHT_FOR_CROP = 200;
 
   function isPollinationsUrl(rawUrl) {
     return /^https?:\/\/image\.pollinations\.ai\//i.test(String(rawUrl || "").trim());
@@ -18,11 +18,10 @@
     try {
       const u = new URL(str);
       u.searchParams.set("nologo", "true");
-      if (!u.searchParams.has("enhance")) u.searchParams.set("enhance", "true");
       if (!u.searchParams.has("private")) u.searchParams.set("private", "true");
       return u.toString();
     } catch {
-      return str.includes("nologo=") ? str : str + (str.includes("?") ? "&" : "?") + "nologo=true";
+      return str.indexOf("nologo=") !== -1 ? str : str + (str.indexOf("?") !== -1 ? "&" : "?") + "nologo=true";
     }
   }
 
@@ -39,7 +38,7 @@
       ? opts.cropBottomRatio
       : DEFAULT_BOTTOM_CROP_RATIO;
     const safeRatio = cropEnabled && srcH >= MIN_HEIGHT_FOR_CROP
-      ? Math.max(0, Math.min(0.1, requestedRatio))
+      ? Math.max(0, Math.min(0.12, requestedRatio))
       : 0;
 
     const cropPx = Math.round(srcH * safeRatio);
@@ -55,16 +54,16 @@
     ctx.drawImage(source, 0, 0, srcW, drawH, 0, 0, srcW, drawH);
 
     const fontSize = Math.max(14, Math.round(Math.min(srcW, drawH) * 0.032));
-    const padX = Math.round(fontSize * 0.8);
+    const padX = Math.round(fontSize * 0.85);
     const padY = Math.round(fontSize * 0.65);
 
     ctx.save();
     ctx.font = "700 " + fontSize + "px system-ui, -apple-system, 'Segoe UI', sans-serif";
     ctx.textBaseline = "bottom";
     ctx.textAlign = position === "left" ? "left" : "right";
-    ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
-    ctx.shadowBlur = Math.max(4, Math.round(fontSize * 0.35));
+    ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.66)";
+    ctx.shadowBlur = Math.max(4, Math.round(fontSize * 0.36));
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 1;
     const x = position === "left" ? padX : srcW - padX;
@@ -75,7 +74,7 @@
     let dataUrl = null;
     try {
       const out = canvas.toDataURL("image/png");
-      if (out && out.startsWith("data:image/png")) dataUrl = out;
+      if (out && out.indexOf("data:image/png") === 0) dataUrl = out;
     } catch {
       dataUrl = null;
     }
@@ -91,12 +90,15 @@
 
   function updateDownloadLink(img, newHref) {
     if (!img || !newHref) return;
-    const container = img.closest(".dana-img-card, .space-y-2, #image-preview-box") || img.parentElement?.parentElement;
+    const container =
+      img.closest(".dana-img-card, .dana-hydrated-img-card, .space-y-2, #image-preview-box") ||
+      (img.parentElement && img.parentElement.parentElement);
     if (!container) return;
-    container.querySelectorAll("a[download], a.dana-img-dl").forEach((a) => {
+    container.querySelectorAll("a[download], a.dana-img-dl, a.dana-img-action-btn").forEach((a) => {
       const href = a.getAttribute("href") || "";
       if (isPollinationsUrl(href) || /^data:image\//i.test(href)) {
         a.href = newHref;
+        a.setAttribute("download", "dana-image.png");
       }
     });
   }
@@ -127,9 +129,12 @@
       img.dataset.danaFixState = "done";
       if (result && result.dataUrl) {
         img.dataset.danaCanvasWm = "1";
+        img.removeAttribute("data-dana-css-crop");
         removeOverlayWatermarks(img);
         img.src = result.dataUrl;
         updateDownloadLink(img, result.dataUrl);
+      } else {
+        img.setAttribute("data-dana-css-crop", "1");
       }
       if (window.DanaPatchWatermark && typeof window.DanaPatchWatermark.lock === "function") {
         window.DanaPatchWatermark.lock(img);
@@ -137,6 +142,7 @@
     };
     probe.onerror = () => {
       img.dataset.danaFixState = "done";
+      img.setAttribute("data-dana-css-crop", "1");
       if (window.DanaPatchWatermark && typeof window.DanaPatchWatermark.lock === "function") {
         window.DanaPatchWatermark.lock(img);
       }
