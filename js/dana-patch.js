@@ -25,7 +25,7 @@
   const ADMIN_TOKEN_KEY = "dana_admin_token";
   const WORKER_IMG_SKIP_KEY = "dana_worker_img_skip_until";
   const WORKER_IMG_SKIP_MS = 5 * 60 * 1000;
-  const BOTTOM_CROP_RATIO = 0.075; // 7.5% bottom crop for pollinations source
+  const BOTTOM_CROP_RATIO = 0.11; // 7.5% bottom crop for pollinations source
   const FETCH_TIMEOUT_MS = 25000;
   const MIN_VALID_DIM = 160;
 
@@ -732,7 +732,7 @@
       try {
         const wr = await fetchBlobImage(workerImgUrl, headers);
         if (wr.ok) {
-          const needsCrop = !wr.source.includes("cloudflare");
+          const needsCrop = !wr.source || !wr.source.includes("cloudflare");
           const imgEl = await loadImageViaElement(wr.objectUrl, true);
           let finalSrc = wr.objectUrl;
           if (needsCrop) {
