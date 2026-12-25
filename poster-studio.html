@@ -1,0 +1,487 @@
+```html
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dana Poster Studio — پوسترساز و روتوش هوشمند</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@600;700;900&family=Lalezar&family=Markazi+Text:wght@500;700&family=Montserrat:wght@600;700;900&family=Noto+Naskh+Arabic:wght@500;700&family=Noto+Nastaliq+Urdu:wght@400;700&family=Noto+Sans+Arabic:wght@400;700;900&family=Playfair+Display:wght@700;900&family=Poppins:wght@500;700;900&family=Scheherazade+New:wght@400;700&family=Tajawal:wght@500;700;900&family=Vazirmatn:wght@300;400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Vazirmatn", system-ui, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <header class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-white/10 rounded-2xl px-5 py-4">
+      <div>
+        <h1 class="text-lg md:text-xl font-black text-amber-400">استودیو پوسترساز و روتوش سلفی</h1>
+        <p class="text-xs text-slate-400 mt-0.5">پشتیبانی از فارسی، کوردی سورانی، عربی، انگلیسی، ترکی و فرانسوی — بدون واترمارک ثابت</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-download" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition">دانلود پوستر (PNG)</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- پنل تنظیمات -->
+      <section class="lg:col-span-5 space-y-4 bg-slate-900/80 border border-white/10 rounded-2xl p-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">ابعاد پوستر</label>
+            <select id="inp-size" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="1080x1350">اینستاگرام عمودی (1080×1350)</option>
+              <option value="1080x1080">مربعی (1080×1080)</option>
+              <option value="1080x1920">استوری / ریلز (1080×1920)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">تم رنگی</label>
+            <select id="inp-theme" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="royal">سلطنتی طلایی و سرمه‌ای</option>
+              <option value="emerald">زمردی و طلایی</option>
+              <option value="sunset">غروب نارنجی و فیروزه‌ای</option>
+              <option value="midnight">مشکی و بنفش لوکس</option>
+              <option value="minimal">ساده و روشن</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">زبان و جهت متن</label>
+            <select id="inp-lang" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="fa|rtl">فارسی (راست‌به‌چپ)</option>
+              <option value="ku|rtl">کوردی سورانی (راست‌به‌چپ)</option>
+              <option value="ar|rtl">العربية (راست‌به‌چپ)</option>
+              <option value="en|ltr">English (چپ‌به‌راست)</option>
+              <option value="tr|ltr">Türkçe (چپ‌به‌راست)</option>
+              <option value="fr|ltr">Français (چپ‌به‌راست)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">فونت پوستر</label>
+            <select id="inp-font" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="Vazirmatn">وزیرمتن (Vazirmatn)</option>
+              <option value="Noto Sans Arabic">نوتو کوردی / عربی (Noto Sans Arabic)</option>
+              <option value="Lalezar">لاله‌زار (Lalezar) — تیتر درشت</option>
+              <option value="Cairo">کایرو (Cairo) — شیک و هندسی</option>
+              <option value="Tajawal">تجوال (Tajawal) — امروزی</option>
+              <option value="Markazi Text">مرکزی (Markazi Text) — رسمی</option>
+              <option value="Amiri">امیری (Amiri) — کتابی / ثلث‌مانند</option>
+              <option value="Scheherazade New">شهرزاد (Scheherazade) — نسخ</option>
+              <option value="Noto Naskh Arabic">نسخ (Noto Naskh Arabic)</option>
+              <option value="Noto Nastaliq Urdu">نستعلیق (Noto Nastaliq)</option>
+              <option value="Montserrat">Montserrat — انگلیسی مدرن</option>
+              <option value="Poppins">Poppins — انگلیسی تمیز</option>
+              <option value="Playfair Display">Playfair Display — انگلیسی لوکس</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- آپلود عکس پس‌زمینه / سلفی -->
+        <div class="pt-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-sky-400">تصویر پس‌زمینه یا سلفی</label>
+            <button id="btn-clear-img" type="button" class="text-[11px] text-rose-400 hover:underline cursor-pointer">حذف عکس</button>
+          </div>
+          <input id="inp-bg-file" type="file" accept="image/*" class="block w-full text-xs text-slate-300 file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 cursor-pointer" />
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>تیرگی لایه روی عکس</span>
+              <span id="overlay-val">55%</span>
+            </div>
+            <input id="inp-overlay" type="range" min="0" max="90" value="55" class="w-full accent-amber-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- روتوش و زیباسازی سلفی -->
+        <div class="pt-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-emerald-400">روتوش و زیباسازی تصویر (سلفی / پرتره)</h3>
+            <button id="btn-reset-retouch" type="button" class="text-[11px] text-slate-400 hover:text-white cursor-pointer">بازنشانی</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-preset="natural" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer">طبیعی</button>
+            <button type="button" data-preset="beauty" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-200 cursor-pointer">زیبایی پوست</button>
+            <button type="button" data-preset="cinematic" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-sky-200 cursor-pointer">سینمایی</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-[11px] text-slate-300">
+            <label class="block">روشنایی <span id="val-bright" class="text-slate-400">100%</span>
+              <input id="ret-bright" type="range" min="60" max="150" value="100" class="w-full accent-emerald-400 cursor-pointer" />
+            </label>
+            <label class="block">کنتراست <span id="val-contrast" class="text-slate-400">100%</span>
+              <input id="ret-contrast" type="range" min="60" max="150" value="100" class="w-full accent-emerald-400 cursor-pointer" />
+            </label>
+            <label class="block">اشباع رنگ <span id="val-sat" class="text-slate-400">100%</span>
+              <input id="ret-sat" type="range" min="0" max="180" value="100" class="w-full accent-emerald-400 cursor-pointer" />
+            </label>
+            <label class="block">گرما / طلایی <span id="val-warm" class="text-slate-400">0%</span>
+              <input id="ret-warm" type="range" min="0" max="80" value="0" class="w-full accent-amber-400 cursor-pointer" />
+            </label>
+          </div>
+          <label class="block text-[11px] text-slate-300">نرمی پوست / بلور ملایم <span id="val-blur" class="text-slate-400">0px</span>
+            <input id="ret-blur" type="range" min="0" max="6" step="0.5" value="0" class="w-full accent-pink-400 cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- متن‌ها (کاملاً اختیاری) -->
+        <div class="pt-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-amber-400">متن‌های پوستر</label>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input id="chk-show-brand" type="checkbox" checked class="accent-amber-500" />
+              نمایش برند بالای پوستر
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="inp-brand" type="text" placeholder="نام برند (اختیاری)" value="" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+            <input id="inp-brand-sub" type="text" placeholder="زیرعنوان برند" value="" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+          </div>
+          <input id="inp-title" type="text" placeholder="تیتر اصلی پوستر" value="عنوان پوستر شما" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+          <input id="inp-subtitle" type="text" placeholder="زیرتیتر یا توضیح کوتاه" value="تمام جزئیات، رنگ، فونت و متن در اختیار شماست" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="inp-f1" type="text" placeholder="ویژگی ۱" value="کیفیت خروجی بالا" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+            <input id="inp-f2" type="text" placeholder="ویژگی ۲" value="پشتیبانی از فارسی و کوردی" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+            <input id="inp-f3" type="text" placeholder="ویژگی ۳" value="روتوش و زیباسازی سلفی" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+            <input id="inp-f4" type="text" placeholder="ویژگی ۴" value="طراحی کاملاً سفارشی" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input id="chk-show-badge" type="checkbox" checked class="accent-amber-500" />
+              نمایش مدال قیمت / ویژه
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="inp-badge-top" type="text" placeholder="بالای مدال" value="پیشنهاد" class="rounded-xl bg-slate-800 border border-white/10 px-2.5 py-1.5 text-xs text-white" />
+            <input id="inp-badge-main" type="text" placeholder="متن اصلی" value="ویژه" class="rounded-xl bg-slate-800 border border-white/10 px-2.5 py-1.5 text-xs text-white" />
+            <input id="inp-badge-bot" type="text" placeholder="پایین مدال" value="۱۰۰٪ دقیق" class="rounded-xl bg-slate-800 border border-white/10 px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="inp-cta" type="text" placeholder="متن فراخوان" value="جهت اطلاعات بیشتر تماس بگیرید" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+            <input id="inp-phone" type="text" placeholder="شماره تماس / آیدی" value="" class="rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white" />
+          </div>
+        </div>
+      </section>
+
+      <!-- پیش‌نمایش زنده -->
+      <section class="lg:col-span-7 flex flex-col items-center gap-3">
+        <div class="w-full flex items-center justify-between text-xs text-slate-400 px-1">
+          <span>پیش‌نمایش زنده پوستر</span>
+          <span id="dim-label">1080 × 1350</span>
+        </div>
+        <canvas id="poster-canvas" width="1080" height="1350"></canvas>
+        <div id="toast" class="text-xs text-emerald-400 min-h-[20px]"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("poster-canvas");
+      const ctx = canvas.getContext("2d");
+      const toastEl = document.getElementById("toast");
+
+      const elSize = document.getElementById("inp-size");
+      const elTheme = document.getElementById("inp-theme");
+      const elLang = document.getElementById("inp-lang");
+      const elFont = document.getElementById("inp-font");
+      const elBgFile = document.getElementById("inp-bg-file");
+      const elOverlay = document.getElementById("inp-overlay");
+      const elOverlayVal = document.getElementById("overlay-val");
+      const elDimLabel = document.getElementById("dim-label");
+
+      const elBright = document.getElementById("ret-bright");
+      const elContrast = document.getElementById("ret-contrast");
+      const elSat = document.getElementById("ret-sat");
+      const elWarm = document.getElementById("ret-warm");
+      const elBlur = document.getElementById("ret-blur");
+      const elValBright = document.getElementById("val-bright");
+      const elValContrast = document.getElementById("val-contrast");
+      const elValSat = document.getElementById("val-sat");
+      const elValWarm = document.getElementById("val-warm");
+      const elValBlur = document.getElementById("val-blur");
+
+      const elShowBrand = document.getElementById("chk-show-brand");
+      const elBrand = document.getElementById("inp-brand");
+      const elBrandSub = document.getElementById("inp-brand-sub");
+      const elTitle = document.getElementById("inp-title");
+      const elSubtitle = document.getElementById("inp-subtitle");
+      const elF1 = document.getElementById("inp-f1");
+      const elF2 = document.getElementById("inp-f2");
+      const elF3 = document.getElementById("inp-f3");
+      const elF4 = document.getElementById("inp-f4");
+      const elShowBadge = document.getElementById("chk-show-badge");
+      const elBadgeTop = document.getElementById("inp-badge-top");
+      const elBadgeMain = document.getElementById("inp-badge-main");
+      const elBadgeBot = document.getElementById("inp-badge-bot");
+      const elCta = document.getElementById("inp-cta");
+      const elPhone = document.getElementById("inp-phone");
+
+      const state = { bgImage: null };
+
+      const THEMES = {
+        royal:    { bg1: "#091b33", bg2: "#0f2d52", accent: "#f59e0b", card: "rgba(15, 23, 42, 0.78)", text: "#ffffff", sub: "#fde68a", pill: "#0d9488" },
+        emerald:  { bg1: "#062b26", bg2: "#0c4a3e", accent: "#fbbf24", card: "rgba(6, 43, 38, 0.78)",  text: "#ffffff", sub: "#a7f3d0", pill: "#d97706" },
+        sunset:   { bg1: "#3b152a", bg2: "#0e4d64", accent: "#fb923c", card: "rgba(15, 23, 42, 0.75)", text: "#ffffff", sub: "#fed7aa", pill: "#14b8a6" },
+        midnight: { bg1: "#140f2d", bg2: "#2e1065", accent: "#c084fc", card: "rgba(17, 24, 39, 0.80)", text: "#ffffff", sub: "#e9d5ff", pill: "#db2777" },
+        minimal:  { bg1: "#f1f5f9", bg2: "#cbd5e1", accent: "#0f172a", card: "rgba(255,255,255,0.88)", text: "#0f172a", sub: "#334155", pill: "#0284c7" }
+      };
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        setTimeout(() => { if (toastEl.textContent === msg) toastEl.textContent = ""; }, 2600);
+      }
+
+      function drawImageCover(c, img, x, y, w, h) {
+        const ir = img.width / img.height;
+        const cr = w / h;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (ir > cr) { sw = img.height * cr; sx = (img.width - sw) / 2; }
+        else { sh = img.width / cr; sy = (img.height - sh) / 2; }
+        c.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      function renderPoster() {
+        const [W, H] = elSize.value.split("x").map(Number);
+        canvas.width = W;
+        canvas.height = H;
+        elDimLabel.textContent = `${W} × ${H}`;
+
+        const theme = THEMES[elTheme.value] || THEMES.royal;
+        const [, dir] = (elLang.value || "fa|rtl").split("|");
+        const font = `"${elFont.value}", "Vazirmatn", sans-serif`;
+
+        // 1. پس‌زمینه گرادیان
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, theme.bg1);
+        grad.addColorStop(1, theme.bg2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. تصویر پس‌زمینه / سلفی با فیلترهای روتوش
+        const b = elBright.value, co = elContrast.value, sa = elSat.value, wa = elWarm.value, bl = elBlur.value;
+        elValBright.textContent = `${b}%`;
+        elValContrast.textContent = `${co}%`;
+        elValSat.textContent = `${sa}%`;
+        elValWarm.textContent = `${wa}%`;
+        elValBlur.textContent = `${bl}px`;
+        elOverlayVal.textContent = `${elOverlay.value}%`;
+
+        if (state.bgImage) {
+          ctx.save();
+          ctx.filter = `brightness(${b}%) contrast(${co}%) saturate(${sa}%) sepia(${wa}%) blur(${bl}px)`;
+          drawImageCover(ctx, state.bgImage, 0, 0, W, H);
+          ctx.filter = "none";
+          ctx.restore();
+
+          ctx.fillStyle = `rgba(0, 0, 0, ${Number(elOverlay.value) / 100})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 3. کادر طلایی/تم
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 8;
+        roundRect(ctx, 36, 36, W - 72, H - 72, 32);
+        ctx.stroke();
+
+        ctx.direction = dir || "rtl";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // 4. برند بالای پوستر (اختیاری)
+        if (elShowBrand.checked && (elBrand.value.trim() || elBrandSub.value.trim())) {
+          if (elBrand.value.trim()) {
+            ctx.fillStyle = theme.accent;
+            ctx.font = `900 44px ${font}`;
+            ctx.fillText(elBrand.value.trim(), W / 2, 115);
+          }
+          if (elBrandSub.value.trim()) {
+            ctx.fillStyle = theme.sub;
+            ctx.font = `600 26px ${font}`;
+            ctx.fillText(elBrandSub.value.trim(), W / 2, 165);
+          }
+        }
+
+        // 5. کارت تیتر اصلی
+        const cardY = 230;
+        const cardH = 260;
+        ctx.fillStyle = theme.card;
+        roundRect(ctx, 76, cardY, W - 152, cardH, 30);
+        ctx.fill();
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = theme.text;
+        ctx.font = `900 64px ${font}`;
+        ctx.fillText(elTitle.value.trim(), W / 2, cardY + 95, W - 210);
+
+        ctx.fillStyle = theme.sub;
+        ctx.font = `600 32px ${font}`;
+        ctx.fillText(elSubtitle.value.trim(), W / 2, cardY + 185, W - 210);
+
+        // 6. ۴ کارت ویژگی
+        const features = [elF1.value, elF2.value, elF3.value, elF4.value].map(s => s.trim()).filter(Boolean);
+        const startY = cardY + cardH + 60;
+        const pillW = (W - 180) / 2;
+        const pillH = 82;
+        features.forEach((txt, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const px = 76 + col * (pillW + 28);
+          const py = startY + row * (pillH + 26);
+          ctx.fillStyle = i % 2 === 0 ? theme.accent : theme.pill;
+          roundRect(ctx, px, py, pillW, pillH, 20);
+          ctx.fill();
+          ctx.fillStyle = i % 2 === 0 ? "#0f172a" : "#ffffff";
+          ctx.font = `800 28px ${font}`;
+          ctx.fillText(txt, px + pillW / 2, py + pillH / 2, pillW - 30);
+        });
+
+        // 7. مدال قیمت / ویژه
+        if (elShowBadge.checked && (elBadgeTop.value || elBadgeMain.value || elBadgeBot.value)) {
+          const bx = W - 185;
+          const by = H - 295;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bx, by, 108, 0, Math.PI * 2);
+          ctx.fillStyle = theme.accent;
+          ctx.fill();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = `700 24px ${font}`;
+          ctx.fillText(elBadgeTop.value.trim(), bx, by - 45);
+          ctx.font = `900 46px ${font}`;
+          ctx.fillText(elBadgeMain.value.trim(), bx, by + 2);
+          ctx.font = `700 22px ${font}`;
+          ctx.fillText(elBadgeBot.value.trim(), bx, by + 50);
+          ctx.restore();
+        }
+
+        // 8. نوار فراخوان و شماره تماس پایین پوستر
+        const barH = 135;
+        const barY = H - barH - 46;
+        ctx.fillStyle = theme.card;
+        roundRect(ctx, 76, barY, W - 152, barH, 26);
+        ctx.fill();
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = theme.sub;
+        ctx.font = `700 28px ${font}`;
+        ctx.fillText(elCta.value.trim(), W / 2, barY + (elPhone.value.trim() ? 45 : barH / 2), W - 200);
+        if (elPhone.value.trim()) {
+          ctx.fillStyle = theme.text;
+          ctx.font = `900 42px ${font}`;
+          ctx.fillText(elPhone.value.trim(), W / 2, barY + 95, W - 200);
+        }
+      }
+
+      // آپلود تصویر
+      elBgFile.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            state.bgImage = img;
+            renderPoster();
+            showToast("تصویر بارگذاری شد.");
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("btn-clear-img").addEventListener("click", () => {
+        state.bgImage = null;
+        elBgFile.value = "";
+        renderPoster();
+        showToast("تصویر پس‌زمینه حذف شد.");
+      });
+
+      // فیلترهای آماده روتوش سلفی
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.dataset.preset;
+          if (p === "beauty") {
+            elBright.value = 110; elContrast.value = 104; elSat.value = 108; elWarm.value = 12; elBlur.value = 0.5;
+          } else if (p === "cinematic") {
+            elBright.value = 95; elContrast.value = 122; elSat.value = 88; elWarm.value = 18; elBlur.value = 0;
+          } else {
+            elBright.value = 100; elContrast.value = 100; elSat.value = 100; elWarm.value = 0; elBlur.value = 0;
+          }
+          renderPoster();
+          showToast("فیلتر تصویر اعمال شد.");
+        });
+      });
+
+      document.getElementById("btn-reset-retouch").addEventListener("click", () => {
+        elBright.value = 100; elContrast.value = 100; elSat.value = 100; elWarm.value = 0; elBlur.value = 0;
+        renderPoster();
+      });
+
+      // دانلود PNG
+      document.getElementById("btn-download").addEventListener("click", () => {
+        const a = document.createElement("a");
+        a.download = `dana-poster-${Date.now()}.png`;
+        a.href = canvas.toDataURL("image/png", 1.0);
+        a.click();
+        showToast("پوستر با کیفیت بالا دانلود شد.");
+      });
+
+      const liveInputs = [
+        elSize, elTheme, elLang, elFont, elOverlay,
+        elBright, elContrast, elSat, elWarm, elBlur,
+        elShowBrand, elBrand, elBrandSub, elTitle, elSubtitle,
+        elF1, elF2, elF3, elF4,
+        elShowBadge, elBadgeTop, elBadgeMain, elBadgeBot, elCta, elPhone
+      ];
+      liveInputs.forEach((el) => {
+        el.addEventListener("input", renderPoster);
+        el.addEventListener("change", () => {
+          if (el === elFont && document.fonts && document.fonts.load) {
+            document.fonts.load(`700 40px "${elFont.value}"`).finally(renderPoster);
+          } else {
+            renderPoster();
+          }
+        });
+      });
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(renderPoster);
+      } else {
+        renderPoster();
+      }
+    })();
+  </script>
+</body>
+</html>
+```
