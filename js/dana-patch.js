@@ -731,3 +731,41 @@
     init();
   }
 })();
+
+
+/* dana-lightbox-hq-sync */
+(() => {
+  const hideStaleLightboxBadges = (root) => {
+    if (!root) return;
+    root.querySelectorAll(".dana-img-watermark, .dana-wm, .dana-wm-tag, [data-dana-wm]").forEach((el) => {
+      el.style.setProperty("display", "none", "important");
+    });
+  };
+  const syncLightboxImg = () => {
+    const lb = document.getElementById("dana-patch-lightbox") || document.getElementById("dana-lightbox");
+    if (!lb) return;
+    hideStaleLightboxBadges(lb);
+    const lbImg = lb.querySelector("img");
+    if (!lbImg) return;
+    lbImg.decoding = "sync";
+    lbImg.loading = "eager";
+    lbImg.style.setProperty("image-rendering", "high-quality", "important");
+    lbImg.style.setProperty("max-width", "100%", "important");
+    lbImg.style.setProperty("max-height", "86vh", "important");
+    lbImg.style.setProperty("object-fit", "contain", "important");
+  };
+  document.addEventListener("click", (e) => {
+    const cardImg = e.target && e.target.closest ? e.target.closest("img") : null;
+    if (!cardImg) return;
+    const src = cardImg.currentSrc || cardImg.src || "";
+    if (!src) return;
+    requestAnimationFrame(() => {
+      const lb = document.getElementById("dana-patch-lightbox") || document.getElementById("dana-lightbox");
+      const lbImg = lb && lb.querySelector("img");
+      if (lbImg && src.startsWith("data:image/")) {
+        lbImg.src = src;
+      }
+      syncLightboxImg();
+    });
+  }, true);
+})();
