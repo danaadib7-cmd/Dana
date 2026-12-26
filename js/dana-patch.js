@@ -1419,3 +1419,39 @@
   patchDanaMenu();
   new MutationObserver(patchDanaMenu).observe(document.body, { childList: true, subtree: true });
 })();
+
+// ===== Dana AI: Poster Studio Button + Multi-File App Builder =====
+(function () {
+  function injectTools() {
+    const nodes = Array.from(document.querySelectorAll("button, a, div"));
+    const anchor = nodes.find((el) =>
+      el.children.length > 0 &&
+      el.textContent &&
+      (el.textContent.includes("ایجاد تصویر واقعی") || el.textContent.includes("ساخت اپ (Canvas"))
+    );
+    if (!anchor || !anchor.parentElement) return;
+
+    // 1. دکمه استودیو پوسترساز
+    if (!document.getElementById("dana-poster-studio-btn")) {
+      const btn = document.createElement("a");
+      btn.id = "dana-poster-studio-btn";
+      btn.href = "./poster-studio.html";
+      btn.style.cssText =
+        "display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;margin-top:8px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(13,148,136,0.18));border:1px solid rgba(245,158,11,0.45);color:#fde68a;text-decoration:none;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer;";
+      btn.innerHTML =
+        '<span style="opacity:0.8;font-size:16px;">←</span>' +
+        '<div style="text-align:right;"><div>🎨 استودیو پوسترساز و روتوش سلفی</div><div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">فارسی، کوردی، عربی، انگلیسی</div></div>';
+      anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+    }
+
+    // 2. تغییر برچسب ساخت اپ به چندفایله
+    document.querySelectorAll("div, span, button").forEach((el) => {
+      if (el.childNodes.length === 1 && el.textContent.includes("تک‌فایله")) {
+        el.textContent = el.textContent.replace("تک‌فایله", "چندفایله (HTML/CSS/JS — ویژه مدیر)");
+      }
+    });
+  }
+
+  injectTools();
+  new MutationObserver(injectTools).observe(document.body, { childList: true, subtree: true });
+})();
