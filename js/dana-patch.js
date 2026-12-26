@@ -1335,50 +1335,44 @@
   }
 })();
 
-// ===== Dana AI: Admin-Only Quick Dock + Multi-File Label =====
+// ===== Dana AI: Smart Admin-Only Quick Dock (Poster Studio + App Builder) =====
 (function () {
+  function isRealAdmin() {
+    if (document.documentElement.getAttribute("data-dana-admin") === "1") return true;
+    const text = (document.body && document.body.innerText) || "";
+    return text.includes("∞ Admin") || text.includes("Admin");
+  }
+
   function syncDanaQuickDock() {
-    const isAdmin = document.documentElement.getAttribute("data-dana-admin") === "1";
+    const isAdmin = isRealAdmin();
     let dock = document.getElementById("dana-quick-dock");
 
     if (!isAdmin) {
       if (dock) dock.remove();
-    } else if (!dock && document.body) {
+      return;
+    }
+
+    if (!dock && document.body) {
       dock = document.createElement("div");
       dock.id = "dana-quick-dock";
-      dock.style.cssText = "position:fixed;bottom:86px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
+      dock.style.cssText = "position:fixed;bottom:145px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
 
       const poster = document.createElement("a");
       poster.href = "./poster-studio.html";
       poster.textContent = "🎨 پوسترساز";
-      poster.style.cssText = "padding:10px 14px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
+      poster.style.cssText = "padding:10px 14px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);text-align:center;";
 
       const builder = document.createElement("a");
       builder.href = "./app-builder.html";
       builder.textContent = "📦 اپ چندفایله";
-      builder.style.cssText = "padding:10px 14px;border-radius:12px;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
+      builder.style.cssText = "padding:10px 14px;border-radius:12px;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);text-align:center;";
 
       dock.appendChild(poster);
       dock.appendChild(builder);
       document.body.appendChild(dock);
     }
-
-    document.querySelectorAll("div, span, button, p, label").forEach((el) => {
-      if (el.childNodes.length === 1 && el.textContent && el.textContent.includes("تک‌فایله")) {
-        el.textContent = el.textContent.replace(/تک‌فایله/g, "چندفایله (ویژه مدیر)");
-      }
-    });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncDanaQuickDock);
-  } else {
-    syncDanaQuickDock();
-  }
-  new MutationObserver(syncDanaQuickDock).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-dana-admin"],
-    childList: true,
-    subtree: true
-  });
+  setInterval(syncDanaQuickDock, 800);
+  syncDanaQuickDock();
 })();
