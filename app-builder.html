@@ -1,1 +1,286 @@
-cd ~/dana-repo && termux-clipboard-get > app-builder.html && wc -c app-builder.html && git add app-builder.html && git commit -m "fix: restore app-builder.html content" && git push origin main
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dana App Builder — سازنده اپ چندفایله (ویژه مدیر)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Vazirmatn", system-ui, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+    }
+    textarea.code-editor {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+      text-align: left;
+      tab-size: 2;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <header class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-white/10 rounded-2xl px-4 py-3.5">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-black text-amber-400">سازنده اپ چندفایله (Multi-File Builder)</h1>
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold">ویژه مدیر</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5">مدیریت فایل‌های HTML / CSS / JS، پیش‌نمایش زنده و خروجی مستقیم ZIP</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="./" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-white/10 transition">بازگشت به Dana</a>
+        <button id="btn-run" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition">اجرای زنده</button>
+        <button id="btn-zip" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer transition">دانلود ZIP پروژه</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <section class="lg:col-span-6 flex flex-col bg-slate-900/85 border border-white/10 rounded-2xl overflow-hidden">
+        <div class="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-950/60 border-b border-white/10 overflow-x-auto">
+          <div id="file-tabs" class="flex items-center gap-1.5"></div>
+          <button id="btn-new-file" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-[11px] font-bold cursor-pointer">+ فایل جدید</button>
+        </div>
+
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/60 border-b border-white/5 text-[11px]">
+          <span id="active-file-label" class="text-slate-300 font-mono" dir="ltr">index.html</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-template" type="button" class="text-slate-400 hover:text-amber-300 cursor-pointer">بازنشانی قالب</button>
+            <button id="btn-delete-file" type="button" class="text-rose-400 hover:text-rose-300 cursor-pointer">حذف فایل</button>
+          </div>
+        </div>
+
+        <textarea id="code-editor" spellcheck="false" class="code-editor w-full flex-1 min-h-[380px] lg:min-h-[540px] bg-slate-950 text-emerald-300 p-4 text-xs sm:text-sm leading-relaxed focus:outline-none resize-y"></textarea>
+      </section>
+
+      <section class="lg:col-span-6 flex flex-col bg-slate-900/85 border border-white/10 rounded-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/60 border-b border-white/10 text-xs">
+          <span class="font-bold text-slate-200">پیش‌نمایش زنده خروجی</span>
+          <span id="status-msg" class="text-[11px] text-emerald-400">آماده</span>
+        </div>
+        <iframe id="preview-frame" title="Live Preview" sandbox="allow-scripts allow-modals" class="w-full flex-1 min-h-[420px] lg:min-h-[580px] bg-white border-0"></iframe>
+      </section>
+    </main>
+
+    <div id="new-file-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-slate-900 border border-white/15 rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white">ایجاد فایل جدید</h3>
+        <input id="new-file-name" type="text" dir="ltr" placeholder="مثال: utils.js یا theme.css" class="w-full rounded-xl bg-slate-800 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+        <div class="flex items-center justify-end gap-2">
+          <button id="btn-cancel-file" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer">انصراف</button>
+          <button id="btn-create-file" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer">ایجاد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULT_FILES = {
+        "index.html": `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اپ نمونه دانا</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="card">
+    <h1>سلام! این یک اپ چندفایله است 🚀</h1>
+    <p>فایل‌های HTML، CSS و JS به صورت جداگانه مدیریت و در نهایت به شکل ZIP دانلود می‌شوند.</p>
+    <button id="counter-btn">تعداد کلیک: <span id="count">0</span></button>
+  </div>
+  <script src="app.js"><\/script>
+</body>
+</html>`,
+        "style.css": `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+  font-family: Tahoma, sans-serif;
+  color: #f8fafc;
+  padding: 20px;
+}
+.card {
+  max-width: 440px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  padding: 28px;
+  text-align: center;
+}
+button {
+  margin-top: 14px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 12px;
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+}`,
+        "app.js": `let count = 0;
+const btn = document.getElementById("counter-btn");
+const span = document.getElementById("count");
+if (btn && span) {
+  btn.addEventListener("click", () => {
+    count += 1;
+    span.textContent = String(count);
+  });
+}`
+      };
+
+      const STORAGE_KEY = "dana_multifile_project_v1";
+      let files = {};
+      let activeFile = "index.html";
+
+      const tabsEl = document.getElementById("file-tabs");
+      const editorEl = document.getElementById("code-editor");
+      const labelEl = document.getElementById("active-file-label");
+      const iframeEl = document.getElementById("preview-frame");
+      const statusEl = document.getElementById("status-msg");
+      const modalEl = document.getElementById("new-file-modal");
+      const newFileInput = document.getElementById("new-file-name");
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+        setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = "آماده"; }, 2500);
+      }
+
+      function loadProject() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          files = (saved && typeof saved === "object" && Object.keys(saved).length > 0)
+            ? saved
+            : { ...DEFAULT_FILES };
+        } catch (_) {
+          files = { ...DEFAULT_FILES };
+        }
+        if (!files[activeFile]) activeFile = Object.keys(files)[0];
+      }
+
+      function saveProject() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(files)); } catch (_) {}
+      }
+
+      function renderTabs() {
+        tabsEl.innerHTML = "";
+        Object.keys(files).forEach((name) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dir = "ltr";
+          btn.textContent = name;
+          btn.className = name === activeFile
+            ? "shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer"
+            : "shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] cursor-pointer";
+          btn.addEventListener("click", () => {
+            files[activeFile] = editorEl.value;
+            activeFile = name;
+            labelEl.textContent = name;
+            editorEl.value = files[name] || "";
+            renderTabs();
+          });
+          tabsEl.appendChild(btn);
+        });
+      }
+
+      function buildPreviewHtml() {
+        let html = files["index.html"] || "<!DOCTYPE html><html><body>فایل index.html پیدا نشد.</body></html>";
+        const cssBlocks = Object.entries(files).filter(([k]) => k.endsWith(".css")).map(([, v]) => `<style>\n${v}\n</style>`).join("\n");
+        const jsBlocks = Object.entries(files).filter(([k]) => k.endsWith(".js")).map(([, v]) => `<script>\n${v}\n<\/script>`).join("\n");
+        html = html.replace(/<link[^>]+href=["'][^"']+\.css["'][^>]*>/gi, "");
+        html = html.replace(/<script[^>]+src=["'][^"']+\.js["'][^>]*>\s*<\/script>/gi, "");
+        html = html.includes("</head>") ? html.replace("</head>", `${cssBlocks}\n</head>`) : cssBlocks + html;
+        html = html.includes("</body>") ? html.replace("</body>", `${jsBlocks}\n</body>`) : html + jsBlocks;
+        return html;
+      }
+
+      function runPreview() {
+        files[activeFile] = editorEl.value;
+        saveProject();
+        iframeEl.srcdoc = buildPreviewHtml();
+        setStatus("پیش‌نمایش به‌روز شد");
+      }
+
+      editorEl.addEventListener("input", () => {
+        files[activeFile] = editorEl.value;
+        saveProject();
+      });
+
+      document.getElementById("btn-run").addEventListener("click", runPreview);
+      document.getElementById("btn-reset-template").addEventListener("click", () => {
+        files = { ...DEFAULT_FILES };
+        activeFile = "index.html";
+        labelEl.textContent = activeFile;
+        editorEl.value = files[activeFile];
+        saveProject();
+        renderTabs();
+        runPreview();
+        setStatus("قالب اولیه بازنشانی شد");
+      });
+      document.getElementById("btn-delete-file").addEventListener("click", () => {
+        if (activeFile === "index.html") { setStatus("فایل index.html قابل حذف نیست"); return; }
+        delete files[activeFile];
+        activeFile = "index.html";
+        labelEl.textContent = activeFile;
+        editorEl.value = files[activeFile];
+        saveProject();
+        renderTabs();
+        runPreview();
+        setStatus("فایل حذف شد");
+      });
+      document.getElementById("btn-new-file").addEventListener("click", () => {
+        newFileInput.value = "";
+        modalEl.classList.remove("hidden");
+        newFileInput.focus();
+      });
+      document.getElementById("btn-cancel-file").addEventListener("click", () => { modalEl.classList.add("hidden"); });
+      document.getElementById("btn-create-file").addEventListener("click", () => {
+        const name = newFileInput.value.trim().replace(/[^a-zA-Z0-9._-]/g, "");
+        if (!name || files[name]) return;
+        files[activeFile] = editorEl.value;
+        files[name] = name.endsWith(".css") ? "/* استایل جدید */\n" : name.endsWith(".js") ? "// کد جدید\n" : "";
+        activeFile = name;
+        labelEl.textContent = name;
+        editorEl.value = files[name];
+        modalEl.classList.add("hidden");
+        saveProject();
+        renderTabs();
+        setStatus(`فایل ${name} ساخته شد`);
+      });
+      document.getElementById("btn-zip").addEventListener("click", async () => {
+        files[activeFile] = editorEl.value;
+        saveProject();
+        if (typeof JSZip === "undefined") { setStatus("کتابخانه JSZip بارگذاری نشد"); return; }
+        const zip = new JSZip();
+        Object.entries(files).forEach(([name, content]) => zip.file(name, content));
+        const blob = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `dana-app-${Date.now()}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        setStatus("فایل ZIP دانلود شد");
+      });
+
+      loadProject();
+      labelEl.textContent = activeFile;
+      editorEl.value = files[activeFile];
+      renderTabs();
+      runPreview();
+    })();
+  </script>
+</body>
+</html>
