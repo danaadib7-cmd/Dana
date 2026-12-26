@@ -1332,32 +1332,198 @@
     document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();
+  }
+})();
+(function () {
+  if (document.getElementById("dana-poster-studio-btn")) return;
 
-// ===== Dana AI: Guaranteed Floating Buttons (Poster Studio + App Builder) =====
+  function injectPosterStudioButton() {
+    if (document.getElementById("dana-poster-studio-btn")) return;
+
+    // پیدا کردن منوی ابزارها از روی متن گزینه‌های موجود
+    const allButtons = Array.from(document.querySelectorAll("button, a, div"));
+    const anchor = allButtons.find((el) =>
+      el.children.length > 0 &&
+      (el.textContent.includes("ایجاد تصویر واقعی") || el.textContent.includes("ساخت اپ (Canvas"))
+    );
+    if (!anchor || !anchor.parentElement) return;
+
+    const btn = document.createElement("a");
+    btn.id = "dana-poster-studio-btn";
+    btn.href = "./poster-studio.html";
+    btn.style.cssText = [
+      "display:flex",
+      "align-items:center",
+      "justify-content:space-between",
+      "width:100%",
+      "padding:14px 16px",
+      "margin-top:8px",
+      "border-radius:14px",
+      "background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(13,148,136,0.18))",
+      "border:1px solid rgba(245,158,11,0.45)",
+      "color:#fde68a",
+      "text-decoration:none",
+      "font-weight:700",
+      "font-size:14px",
+      "box-sizing:border-box",
+      "cursor:pointer"
+    ].join(";");
+
+    btn.innerHTML =
+      '<span style="opacity:0.8;font-size:16px;">←</span>' +
+      '<div style="text-align:right;">' +
+      '<div>🎨 استودیو پوسترساز و روتوش سلفی</div>' +
+      '<div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">پشتیبانی از فارسی، کوردی، عربی و انگلیسی</div>' +
+      "</div>";
+
+    anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+  }
+
+  injectPosterStudioButton();
+  const obs = new MutationObserver(injectPosterStudioButton);
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+
+// افزودن خودکار دکمه پوسترساز و به‌روزرسانی گزینه ساخت اپ
+(function () {
+  function patchDanaMenu() {
+    // ۱. افزودن دکمه استودیو پوسترساز
+    if (!document.getElementById("dana-poster-studio-btn")) {
+      const nodes = Array.from(document.querySelectorAll("button, a, div"));
+      const anchor = nodes.find((el) =>
+        el.children.length > 0 &&
+        el.textContent &&
+        (el.textContent.includes("ایجاد تصویر واقعی") || el.textContent.includes("ساخت اپ"))
+      );
+      if (anchor && anchor.parentElement) {
+        const btn = document.createElement("a");
+        btn.id = "dana-poster-studio-btn";
+        btn.href = "./poster-studio.html";
+        btn.style.cssText =
+          "display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;margin-top:8px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(13,148,136,0.18));border:1px solid rgba(245,158,11,0.45);color:#fde68a;text-decoration:none;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer;";
+        btn.innerHTML =
+          '<span style="opacity:0.8;font-size:16px;">←</span>' +
+          '<div style="text-align:right;"><div>🎨 استودیو پوسترساز و روتوش سلفی</div><div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">ویژه مدیر — فارسی، کوردی، عربی و انگلیسی</div></div>';
+        anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+      }
+    }
+
+    // ۲. تغییر عنوان ساخت اپ به چندفایله (ویژه مدیر)
+    document.querySelectorAll("div, span, button").forEach((el) => {
+      if (el.childNodes.length === 1 && el.textContent.includes("تک‌فایله")) {
+        el.textContent = el.textContent.replace("تک‌فایله", "چندفایله (ویژه مدیر)");
+      }
+    });
+  }
+
+  patchDanaMenu();
+  new MutationObserver(patchDanaMenu).observe(document.body, { childList: true, subtree: true });
+})();
+
+// ===== Dana AI: Poster Studio Button + Multi-File App Builder =====
+(function () {
+  function injectTools() {
+    const nodes = Array.from(document.querySelectorAll("button, a, div"));
+    const anchor = nodes.find((el) =>
+      el.children.length > 0 &&
+      el.textContent &&
+      (el.textContent.includes("ایجاد تصویر واقعی") || el.textContent.includes("ساخت اپ (Canvas"))
+    );
+    if (!anchor || !anchor.parentElement) return;
+
+    // 1. دکمه استودیو پوسترساز
+    if (!document.getElementById("dana-poster-studio-btn")) {
+      const btn = document.createElement("a");
+      btn.id = "dana-poster-studio-btn";
+      btn.href = "./poster-studio.html";
+      btn.style.cssText =
+        "display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;margin-top:8px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(13,148,136,0.18));border:1px solid rgba(245,158,11,0.45);color:#fde68a;text-decoration:none;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer;";
+      btn.innerHTML =
+        '<span style="opacity:0.8;font-size:16px;">←</span>' +
+        '<div style="text-align:right;"><div>🎨 استودیو پوسترساز و روتوش سلفی</div><div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">فارسی، کوردی، عربی، انگلیسی</div></div>';
+      anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+    }
+
+    // 2. تغییر برچسب ساخت اپ به چندفایله
+    document.querySelectorAll("div, span, button").forEach((el) => {
+      if (el.childNodes.length === 1 && el.textContent.includes("تک‌فایله")) {
+        el.textContent = el.textContent.replace("تک‌فایله", "چندفایله (HTML/CSS/JS — ویژه مدیر)");
+      }
+    });
+  }
+
+  injectTools();
+  new MutationObserver(injectTools).observe(document.body, { childList: true, subtree: true });
+})();
+
+// ===== Dana AI: Poster Studio + Multi-File App Builder Buttons =====
+(function () {
+  function injectDanaStudioButtons() {
+    const allButtons = Array.from(document.querySelectorAll("button, a, div"));
+    const anchor = allButtons.find((el) =>
+      el.children.length > 0 &&
+      el.textContent &&
+      (el.textContent.includes("ایجاد تصویر واقعی") || el.textContent.includes("ساخت اپ (Canvas"))
+    );
+    if (!anchor || !anchor.parentElement) return;
+
+    if (!document.getElementById("dana-poster-studio-btn")) {
+      const btn = document.createElement("a");
+      btn.id = "dana-poster-studio-btn";
+      btn.href = "./poster-studio.html";
+      btn.style.cssText = "display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;margin-top:8px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(13,148,136,0.18));border:1px solid rgba(245,158,11,0.45);color:#fde68a;text-decoration:none;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer;";
+      btn.innerHTML = '<span style="opacity:0.8;font-size:16px;">←</span><div style="text-align:right;"><div>🎨 استودیو پوسترساز و روتوش سلفی</div><div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">پشتیبانی از فارسی، کوردی، عربی و انگلیسی</div></div>';
+      anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+    }
+
+    if (!document.getElementById("dana-multifile-builder-btn")) {
+      const appBtn = document.createElement("a");
+      appBtn.id = "dana-multifile-builder-btn";
+      appBtn.href = "./app-builder.html";
+      appBtn.style.cssText = "display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;margin-top:8px;border-radius:14px;background:linear-gradient(135deg,rgba(56,189,248,0.18),rgba(99,102,241,0.18));border:1px solid rgba(56,189,248,0.45);color:#bae6fd;text-decoration:none;font-weight:700;font-size:14px;box-sizing:border-box;cursor:pointer;";
+      appBtn.innerHTML = '<span style="opacity:0.8;font-size:16px;">←</span><div style="text-align:right;"><div>📦 ساخت اپ چندفایله (ویژه مدیر)</div><div style="font-size:11px;font-weight:400;color:#cbd5e1;margin-top:2px;">ویرایشگر HTML / CSS / JS + پیش‌نمایش زنده و دانلود ZIP</div></div>';
+      anchor.parentElement.insertBefore(appBtn, anchor.nextSibling);
+    }
+  }
+  injectDanaStudioButtons();
+  new MutationObserver(injectDanaStudioButtons).observe(document.body, { childList: true, subtree: true });
+})();
+
+// ===== Dana AI: Quick Dock + Multi-File Label Patch =====
 (function () {
   function mountDanaQuickDock() {
-    if (document.getElementById("dana-quick-dock")) return;
-    const dock = document.createElement("div");
-    dock.id = "dana-quick-dock";
-    dock.style.cssText = "position:fixed;bottom:18px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
+    if (!document.getElementById("dana-quick-dock")) {
+      const dock = document.createElement("div");
+      dock.id = "dana-quick-dock";
+      dock.style.cssText = "position:fixed;bottom:18px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
 
-    const poster = document.createElement("a");
-    poster.href = "./poster-studio.html";
-    poster.textContent = "🎨 پوسترساز";
-    poster.style.cssText = "padding:10px 14px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
+      const poster = document.createElement("a");
+      poster.href = "./poster-studio.html";
+      poster.textContent = "🎨 پوسترساز";
+      poster.style.cssText = "padding:10px 14px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
 
-    const builder = document.createElement("a");
-    builder.href = "./app-builder.html";
-    builder.textContent = "📦 اپ چندفایله";
-    builder.style.cssText = "padding:10px 14px;border-radius:12px;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
+      const builder = document.createElement("a");
+      builder.href = "./app-builder.html";
+      builder.textContent = "📦 اپ چندفایله";
+      builder.style.cssText = "padding:10px 14px;border-radius:12px;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
 
-    dock.appendChild(poster);
-    dock.appendChild(builder);
-    document.body.appendChild(dock);
+      dock.appendChild(poster);
+      dock.appendChild(builder);
+      document.body.appendChild(dock);
+    }
+
+    // تغییر متن «تک‌فایله» به «چندفایله» در کادرها و ورودی‌ها
+    document.querySelectorAll("div, span, button, p, label").forEach((el) => {
+      if (el.childNodes.length === 1 && el.textContent && el.textContent.includes("تک‌فایله")) {
+        el.textContent = el.textContent.replace(/تک‌فایله/g, "چندفایله (ویژه مدیر)");
+      }
+    });
   }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountDanaQuickDock);
   } else {
     mountDanaQuickDock();
   }
+  new MutationObserver(mountDanaQuickDock).observe(document.body, { childList: true, subtree: true });
 })();
