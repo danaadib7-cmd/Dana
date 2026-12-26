@@ -1332,37 +1332,10 @@
     document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();
-
-// ===== Dana AI: Guaranteed Floating Buttons (Poster Studio + App Builder) =====
-(function () {
-  function mountDanaQuickDock() {
-    if (document.getElementById("dana-quick-dock")) return;
-    const dock = document.createElement("div");
-    dock.id = "dana-quick-dock";
-    dock.style.cssText = "position:fixed;bottom:18px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
-
-    const poster = document.createElement("a");
-    poster.href = "./poster-studio.html";
-    poster.textContent = "🎨 پوسترساز";
-    poster.style.cssText = "padding:10px 14px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
-
-    const builder = document.createElement("a");
-    builder.href = "./app-builder.html";
-    builder.textContent = "📦 اپ چندفایله";
-    builder.style.cssText = "padding:10px 14px;border-radius:12px;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);text-align:center;";
-
-    dock.appendChild(poster);
-    dock.appendChild(builder);
-    document.body.appendChild(dock);
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mountDanaQuickDock);
-  } else {
-    mountDanaQuickDock();
   }
 })();
 
-// ===== Dana AI: Admin-Only Quick Dock =====
+// ===== Dana AI: Admin-Only Quick Dock + Multi-File Label =====
 (function () {
   function syncDanaQuickDock() {
     const isAdmin = document.documentElement.getAttribute("data-dana-admin") === "1";
@@ -1370,10 +1343,7 @@
 
     if (!isAdmin) {
       if (dock) dock.remove();
-      return;
-    }
-
-    if (!dock) {
+    } else if (!dock && document.body) {
       dock = document.createElement("div");
       dock.id = "dana-quick-dock";
       dock.style.cssText = "position:fixed;bottom:86px;left:14px;z-index:99999;display:flex;flex-direction:column;gap:8px;direction:rtl;";
@@ -1392,12 +1362,23 @@
       dock.appendChild(builder);
       document.body.appendChild(dock);
     }
+
+    document.querySelectorAll("div, span, button, p, label").forEach((el) => {
+      if (el.childNodes.length === 1 && el.textContent && el.textContent.includes("تک‌فایله")) {
+        el.textContent = el.textContent.replace(/تک‌فایله/g, "چندفایله (ویژه مدیر)");
+      }
+    });
   }
 
-  syncDanaQuickDock();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncDanaQuickDock);
+  } else {
+    syncDanaQuickDock();
+  }
   new MutationObserver(syncDanaQuickDock).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["data-dana-admin"]
+    attributeFilter: ["data-dana-admin"],
+    childList: true,
+    subtree: true
   });
 })();
-
